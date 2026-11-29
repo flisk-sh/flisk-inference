@@ -46,7 +46,7 @@
     "evidence": "docs/north-star/README.md",
     "max_age_days": 30
   },
-  "status": "active",
+  "status": "experimental",
   "owner": "@odykyi",
   "repo_health": {
     "inherit": [
