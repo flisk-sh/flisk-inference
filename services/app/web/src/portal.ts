@@ -10,6 +10,7 @@ import { pickerHtml, PICKER_JS } from "./picker";
 import { anthropicError, messageAsEvents, type agentUpstream } from "./anthropic";
 import { COGITO_HEADERS, cogitoFrames, cogitoLevel, wantsCogito } from "./cogito";
 import type { ChatMessage } from "./workers-ai";
+import { zhPage } from "./zh";
 
 export interface GithubUser { id: number | string; login: string; name?: string | null; avatar_url?: string }
 export interface PortalOptions {
@@ -194,12 +195,20 @@ export function createPortal(opts: PortalOptions) {
     if (read && path === "/.well-known/security.txt")
       return bodyFor(new Response(securityTxt(opts.publicUrl), { headers: { "content-type": "text/plain; charset=utf-8", ...CRAWL_CACHE } }));
     if (read && path === "/sitemap.xml")
-      return bodyFor(new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${opts.publicUrl}/</loc></url></urlset>\n`, { headers: { "content-type": "application/xml; charset=utf-8", ...CRAWL_CACHE } }));
+      return bodyFor(new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${["", "/zh"].map((p) => `<url><loc>${opts.publicUrl}${p}/</loc><xhtml:link rel="alternate" hreflang="en" href="${opts.publicUrl}/"/><xhtml:link rel="alternate" hreflang="zh" href="${opts.publicUrl}/zh/"/><xhtml:link rel="alternate" hreflang="x-default" href="${opts.publicUrl}/"/></url>`).join("")}</urlset>\n`, { headers: { "content-type": "application/xml; charset=utf-8", ...CRAWL_CACHE } }));
     if (read && path === "/index.html") {
       const target = new URL("/", opts.publicUrl);
       target.search = new URL(req.url).search;
       return bodyFor(new Response(null, { status: 301, headers: { location: target.href } }));
     }
+    // Chinese: the same page and script under /zh/; the script reads the path. /zh gets its trailing slash.
+    if (read && path === "/zh") {
+      const target = new URL("/zh/", opts.publicUrl);
+      target.search = url.search;
+      return bodyFor(new Response(null, { status: 301, headers: { location: target.href } }));
+    }
+    if (read && path === "/zh/")
+      return bodyFor(new Response(zhPage(await opts.indexHtml(), opts.publicUrl), { headers: { "content-type": "text/html; charset=utf-8", "content-language": "zh-Hans" } }));
     if (read && path === "/")
       return bodyFor(new Response(await opts.indexHtml(), { headers: { "content-type": "text/html; charset=utf-8" } }));
     // The model picker: a small page that other *.flisk.si sites put in an iframe (frame-ancestors below), and the script that does it.
