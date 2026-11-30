@@ -21,7 +21,10 @@
     "api-contract": "block",
     "migrations-append-only": "block",
     "release-integrity": "block",
-    "tests-with-change": "block"
+    "tests-with-change": "block",
+    "model-deprecation": "report",
+    "llm-surface": "report",
+    "grasp": "report"
   },
   "five_second": {
     "pages": [],
