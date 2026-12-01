@@ -22,7 +22,7 @@ test("catalog is public JSON any Flisk site can read", async () => {
 test("GPT-6.2 Astra and Sol are released OpenAI models, flagged new", () => {
   expect(CATALOG.find((m) => m.id === "gpt-6-2-astra")).toMatchObject({ key: "openai", model: "gpt-6.2-astra", free: false });
   expect(CATALOG.find((m) => m.id === "gpt-6-2-sol")).toMatchObject({ key: "openai", model: "gpt-6.2-sol", free: false });
-  expect(CATALOG.filter((m) => m.new).map((m) => m.id)).toEqual(["gpt-6-2-astra", "gpt-6-2-sol"]);
+  expect(CATALOG.filter((m) => m.new).map((m) => m.id)).toEqual(["gpt-6-2-astra", "gpt-6-2-sol", "amazon-ergo"]);
 });
 
 test("the previous GPT-6 Astra is listed, and every named OpenAI model uses an ID from OpenAI's model list", () => {
@@ -32,4 +32,9 @@ test("the previous GPT-6 Astra is listed, and every named OpenAI model uses an I
   const official = ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-terra", "gpt-6-luna"];
   const named = CATALOG.filter((m) => m.provider === "openai" && m.model !== "").map((m) => m.model);
   expect(named).toEqual(official);
+});
+
+test("Amazon Ergo runs on the visitor's Bedrock key with the Bedrock model ID", () => {
+  // ID checked against the Amazon Bedrock model card and AWS API compatibility table on 2026-12-01
+  expect(CATALOG.find((m) => m.id === "amazon-ergo")).toMatchObject({ provider: "bedrock", key: "bedrock", model: "amazon.ergo-1.0", free: false, new: true });
 });
