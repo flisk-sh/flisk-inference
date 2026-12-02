@@ -85,10 +85,13 @@ main header h1{font-size:22px}.content{padding:24px 28px 60px;max-width:1000px}
 .lang-menu a:hover{background:var(--panel2);color:var(--ink)}
 .lang-menu a[aria-current=true]{color:var(--acctext);font-weight:600}
 .lang-menu a[aria-current=true]::after{content:"\2713"}
+/* Desktop sidebar: the pill sits at the foot of a sticky 100vh aside, so the menu opens upward to stay in the viewport. */
+@media(min-width:861px){aside .lang-pick .lang-menu{top:auto;bottom:calc(100% + 6px)}}
 @media(max-width:860px){.hero{grid-template-columns:1fr;padding-top:32px}.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:10px}aside .brand{padding:4px 8px}.nav{display:flex;gap:4px;flex-wrap:wrap}aside .foot{flex-direction:row;margin:0 0 0 auto;align-items:center;padding:0}main header{position:static}.content,main header{padding-left:16px;padding-right:16px}.stats{grid-template-columns:1fr}}
-/* The in-page anchors (Demos, Use cases, Results) go before the header runs out of room: at 720px the bar holds the brand, the pill, the theme button and Sign in. */
-@media(max-width:760px){.site-nav .nav-r a.btn:not(.primary){display:none}}
-@media(max-width:520px){.brand{font-size:16px}}
+/* Trade-off, measured: with the in-page anchors (Demos, Use cases, Results) on the bar, Sign in is pushed off it by 64px at 600px and it fits from 680px up, so they are hidden below 680px. */
+@media(max-width:680px){.site-nav .nav-r a.btn:not(.primary){display:none}}
+/* Phones: the bar holds the brand, the pill, the theme button and Sign in. The brand wraps onto two lines before anything is pushed off the bar. */
+@media(max-width:520px){.brand{font-size:16px;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.15}.site-nav{gap:10px}.site-nav .nav-r{gap:6px}.lang-pick>summary{padding:0 9px;gap:5px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* ---------- design: square shapes, hairline rules, editorial type ---------- */
 :root{--display:"Fraunces",Georgia,"Times New Roman",serif;--mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;--r:0;
