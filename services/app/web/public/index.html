@@ -73,8 +73,22 @@ main header h1{font-size:22px}.content{padding:24px 28px 60px;max-width:1000px}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;font:600 12.5px var(--mono);opacity:0;pointer-events:none;transition:.2s;z-index:50}.toast.show{opacity:1;transform:translateX(-50%)}
 .tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{border:1px solid var(--line2);background:none;border-radius:999px;padding:6px 14px;font:600 12px var(--mono);color:var(--mut)}.tabs button.on{background:var(--tint);color:var(--acctext);border-color:var(--acc)}
 .theme{border:1px solid var(--line2);background:none;border-radius:999px;width:34px;height:34px;display:grid;place-items:center}.theme svg{width:16px;height:16px}
+/* language pill: a globe and the current language, no chevron; one row per language the site serves */
+.lang-pick{position:relative;flex:none}
+.lang-pick>summary{list-style:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;white-space:nowrap;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:rgba(255,255,255,.05);color:var(--ink);font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;user-select:none}
+.lang-pick>summary::-webkit-details-marker{display:none}
+.lang-pick>summary:hover,.lang-pick[open]>summary{background:var(--panel2)}
+.lang-pick>summary svg{width:15px;height:15px;flex:none}
+:root[data-theme=light] .lang-pick>summary{border-color:var(--line2);background:transparent}
+.lang-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:12rem;padding:6px 0;background:var(--bg2);border:1px solid var(--line2);box-shadow:var(--shadow)}
+.lang-menu a{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:9px 14px;white-space:nowrap;text-decoration:none;color:var(--mut);font:500 13.5px var(--font)}
+.lang-menu a:hover{background:var(--panel2);color:var(--ink)}
+.lang-menu a[aria-current=true]{color:var(--acctext);font-weight:600}
+.lang-menu a[aria-current=true]::after{content:"\2713"}
 @media(max-width:860px){.hero{grid-template-columns:1fr;padding-top:32px}.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:10px}aside .brand{padding:4px 8px}.nav{display:flex;gap:4px;flex-wrap:wrap}aside .foot{flex-direction:row;margin:0 0 0 auto;align-items:center;padding:0}main header{position:static}.content,main header{padding-left:16px;padding-right:16px}.stats{grid-template-columns:1fr}}
-@media(max-width:520px){.site-nav .nav-r a.btn:not(.primary){display:none}.brand{font-size:16px}}
+/* The in-page anchors (Demos, Use cases, Results) go before the header runs out of room: at 720px the bar holds the brand, the pill, the theme button and Sign in. */
+@media(max-width:760px){.site-nav .nav-r a.btn:not(.primary){display:none}}
+@media(max-width:520px){.brand{font-size:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* ---------- design: square shapes, hairline rules, editorial type ---------- */
 :root{--display:"Fraunces",Georgia,"Times New Roman",serif;--mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;--r:0;
@@ -277,6 +291,7 @@ const ZH_T={
 const T=s=>ZH&&typeof s==="string"&&Object.prototype.hasOwnProperty.call(ZH_T,s)?ZH_T[s]:s;
 const SVG={
  home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>',
+ globe:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.6 3.9 5.9 3.9 9.5s-1.3 6.9-3.9 9.5c-2.6-2.6-3.9-5.9-3.9-9.5s1.3-6.9 3.9-9.5z"/></svg>',
  key:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16 7l3 3"/></svg>',
  chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
  book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V4.5"/></svg>',
@@ -296,7 +311,18 @@ let toastT;const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("
 const copy=async txt=>{try{await navigator.clipboard.writeText(txt);toast(ZH?"已复制":"Copied")}catch{toast(ZH?"请选中后复制":"Select and copy")}};
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 // Language switch: the same page and query in the other language. English stays the default at /; Chinese lives at /zh/.
-const langLink=()=>h("a",{class:"btn sm",href:(ZH?"/":"/zh/")+location.search+location.hash,hreflang:ZH?"en":"zh",lang:ZH?"en":"zh-Hans","aria-label":ZH?"Switch to English":"切换到中文"},ZH?"English":"中文");
+// Language pill: a globe and the current language's short label, then a menu with one row per language this site serves (English first, the default), each in its own name. A row keeps the same page, query and hash; the page exists in every language here. Never chosen by browser language.
+const LANGS=[{code:"en",name:"English",short:"EN",path:"/",hreflang:"en",lang:"en"},{code:"zh-Hans",name:"中文 (简体)",short:"中文",path:"/zh/",hreflang:"zh",lang:"zh-Hans"}];
+let langBound=false;
+function bindLangPick(){if(langBound)return;langBound=true;
+ const openPicks=()=>document.querySelectorAll("details.lang-pick[open]");
+ document.addEventListener("click",e=>{openPicks().forEach(d=>{if(!d.contains(e.target))d.open=false})});
+ document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;openPicks().forEach(d=>{d.open=false;d.querySelector("summary").focus()})})}
+const langPick=()=>{bindLangPick();
+ const cur=ZH?"zh-Hans":"en",q=location.search+location.hash;
+ return h("details",{class:"lang-pick"},
+  h("summary",{"aria-label":"Language"},h("span",{html:SVG.globe}),document.createTextNode(LANGS.find(l=>l.code===cur).short)),
+  h("div",{class:"lang-menu"},...LANGS.map(l=>h("a",{href:l.path+q,hreflang:l.hreflang,lang:l.lang,"aria-current":l.code===cur?"true":null},document.createTextNode(l.name)))))};
 function theme(){const t=store.get("fi-theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");document.documentElement.dataset.theme=t}
 function toggleTheme(){const t=document.documentElement.dataset.theme==="light"?"dark":"light";store.set("fi-theme",t);theme()}
 const api=async(p,o)=>{const r=await fetch(p,o);if(r.status===401)return null;const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j};
@@ -456,7 +482,7 @@ function landing(){
    h("a",{class:"btn sm",href:"#demos"},"Demos"),
    h("a",{class:"btn sm",href:"#jobs"},"Use cases"),
    h("a",{class:"btn sm",href:"#how"},"Results"),
-   langLink(),
+   langPick(),
    h("button",{class:"theme","aria-label":"Toggle theme",onclick:toggleTheme,html:SVG.moon}),
    h("a",{class:"btn sm primary",href:"?section=keys"},me?"Console":"Sign in"))),
   h("div",{class:"hero"},
@@ -491,7 +517,7 @@ function shell(section,title,body){
   h("aside",{},h("a",{class:"brand",href:HOME,html:"<span>Inference</span>"}),
    h("nav",{class:"nav"},...NAV.map(([k,l,i])=>h("a",{href:"?section="+k,class:section===k?"on":"","aria-current":section===k?"page":null,html:SVG[i]+"<span>"+T(l)+"</span>"}))),
    h("div",{class:"foot"},h("div",{class:"who"},me&&me.avatar?h("img",{src:me.avatar,alt:"",width:30,height:30}):h("div",{class:"avatar"}),whoSpan(me)),
-    h("div",{style:"display:flex;gap:8px"},langLink(),h("button",{class:"theme","aria-label":"Toggle theme",onclick:toggleTheme,html:SVG.moon}),me?h("a",{class:"btn sm",href:"/auth/logout"},"Sign out"):null))),
+    h("div",{style:"display:flex;gap:8px;align-items:center"},langPick(),h("button",{class:"theme","aria-label":"Toggle theme",onclick:toggleTheme,html:SVG.moon}),me?h("a",{class:"btn sm",href:"/auth/logout"},"Sign out"):null))),
   h("main",{id:"main"},h("header",{},h("h1",{},title,cfg.beta?h("span",{class:"tag assess",style:"margin-left:10px;vertical-align:middle"},"Beta"):null),h("span",{class:"pill"},h("i",{class:"dot "+(status?(status.ok?"ok":"bad"):"")}),status?(status.ok?"Model online":"Model offline"):"…")),h("div",{class:"content"},body)))}
 function betaNote(){return h("div",{class:"card",style:"border-color:var(--amber);margin-bottom:18px"},h("b",{},"Beta"),h("p",{style:"color:var(--mut);margin:4px 0 0"},"Free, with no card. Keys and usage may be reset before launch."))}
 function loginView(){
