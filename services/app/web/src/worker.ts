@@ -5,7 +5,7 @@ import { browserModelsResponse } from "./browser-models";
 import { runnerResponse } from "./browser-runner";
 import { catalogResponse } from "./catalog";
 import { agentUpstream } from "./anthropic";
-import { openaiUpstream } from "./openai";
+import { gatewayOverflow, openaiUpstream } from "./openai";
 import { createPortal } from "./portal";
 import { withSecurityHeaders } from "./security-headers";
 import { callEvents, sendTrace, type TraceEnv } from "./trace";
@@ -17,6 +17,7 @@ interface Env {
   GITHUB_CLIENT_ID?: string; GITHUB_CLIENT_SECRET?: string; SESSION_SECRET: string;
   AGENT_MODEL?: string; AGENT_BASE_MODEL?: string; AGENT_DAILY_LIMIT?: string; OPENROUTER_API_KEY?: string; AGENT_FALLBACK_MODEL?: string; // POST /v1/messages (Anthropic format)
   OPENAI_API_KEY?: string; OPENAI_MODEL?: string; OPENAI_DAILY_LIMIT?: string; // overflow on OpenAI when the free allowance is used up
+  OMNIROUTE_API_KEY?: string; OMNIROUTE_BASE_URL?: string; OMNIROUTE_MODEL?: string; OMNIROUTE_DAILY_LIMIT?: string; // or on an OmniRoute gateway (wins over OpenAI)
 }
 type Bindings = Env & TraceEnv;
 
@@ -68,6 +69,7 @@ function handle(req: Request, env: Env): Promise<Response> {
     const [chatIn, chatOut] = chatBase ? (RATES[chatBase] ?? DEAREST) : DEAREST;
     // Flisk Wolf Large: Inkling 2 Small (594B mixture of experts) behind the same API, no Flisk config rules, reasoning at low effort.
     const largeBase = env.LARGE_MODEL && env.LARGE_BASE_MODEL ? env.LARGE_BASE_MODEL : undefined;
+    const gw = gatewayOverflow(env);
     const [largeIn, largeOut] = largeBase ? (RATES[largeBase] ?? DEAREST) : DEAREST;
     portal ??= createPortal({
       name: env.PORTAL_NAME ?? "Flisk Inference",
@@ -84,8 +86,8 @@ function handle(req: Request, env: Env): Promise<Response> {
       dailyNeurons: Number(env.DAILY_NEURONS) ? { budget: Number(env.DAILY_NEURONS), perInputToken, perOutputToken,
         models: { ...(env.CHAT_MODEL && chatBase ? { [env.CHAT_MODEL]: { perInputToken: chatIn, perOutputToken: chatOut, maxOutputTokens: CHAT_MAX_TOKENS } } : {}),
           ...(largeBase ? { [env.LARGE_MODEL as string]: { perInputToken: largeIn, perOutputToken: largeOut, maxOutputTokens: CHAT_MAX_TOKENS } } : {}) } } : undefined,
-      overflow: env.OPENAI_API_KEY ? { dailyLimit: Number(env.OPENAI_DAILY_LIMIT) || 100,
-        upstream: openaiUpstream({ key: env.OPENAI_API_KEY, model: env.OPENAI_MODEL || "gpt-4o-mini", publicModel: env.PUBLIC_MODEL,
+      overflow: gw || env.OPENAI_API_KEY ? { dailyLimit: gw?.dailyLimit ?? (Number(env.OPENAI_DAILY_LIMIT) || 100),
+        upstream: openaiUpstream({ key: gw?.key ?? env.OPENAI_API_KEY as string, model: gw?.model ?? (env.OPENAI_MODEL || "gpt-4o-mini"), publicModel: env.PUBLIC_MODEL, ...(gw ? { url: gw.url, tokenParam: gw.tokenParam } : {}),
           preludes: { [env.PUBLIC_MODEL]: parseModelfile(modelfile), ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: [] } : {}), ...(largeBase ? { [env.LARGE_MODEL as string]: [] } : {}) } }) } : undefined,
       ownProviders: { publicModel: env.PUBLIC_MODEL, preludes: { [env.PUBLIC_MODEL]: parseModelfile(modelfile), ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: [] } : {}), ...(largeBase ? { [env.LARGE_MODEL as string]: [] } : {}) } },
       agent: env.AGENT_MODEL && env.AGENT_BASE_MODEL ? { run: agentUpstream({ ai: env.AI, model: env.AGENT_BASE_MODEL, publicModel: env.AGENT_MODEL, fallback: env.OPENROUTER_API_KEY ? { key: env.OPENROUTER_API_KEY, model: (env.AGENT_FALLBACK_MODEL || "google/gemma-4-31b-it:free").split(",").map((m) => m.trim()).filter(Boolean) } : undefined }), dailyLimit: Number(env.AGENT_DAILY_LIMIT) || 500, maxBody: 8 * 1024 * 1024 } : undefined,

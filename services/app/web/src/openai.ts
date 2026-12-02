@@ -33,3 +33,13 @@ export function openaiUpstream(opts: { key: string; model: string; publicModel: 
     });
   };
 }
+
+// The overflow can be an OpenAI-compatible gateway (OmniRoute) instead of OpenAI itself: https only, the key is a Worker secret.
+// Returns undefined unless both the secret and a valid https address are set, so a typo turns the overflow off, not into a leak.
+export function gatewayOverflow(env: { OMNIROUTE_API_KEY?: string; OMNIROUTE_BASE_URL?: string; OMNIROUTE_MODEL?: string; OMNIROUTE_DAILY_LIMIT?: string }) {
+  if (!env.OMNIROUTE_API_KEY || !env.OMNIROUTE_BASE_URL) return undefined;
+  let base: URL;
+  try { base = new URL(env.OMNIROUTE_BASE_URL); } catch { return undefined; }
+  if (base.protocol !== "https:") return undefined;
+  return { key: env.OMNIROUTE_API_KEY, url: `${base.origin}${base.pathname.replace(/\/+$/, "")}/v1/chat/completions`, model: env.OMNIROUTE_MODEL || "auto", tokenParam: "max_tokens" as const, dailyLimit: Number(env.OMNIROUTE_DAILY_LIMIT) || 100 };
+}

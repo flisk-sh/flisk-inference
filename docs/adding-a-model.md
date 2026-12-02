@@ -18,3 +18,13 @@ Chat (chat.flisk.si) reads the catalog, so no chat change is needed.
 ## 2. A model we run for free (Workers AI)
 
 Follow `flisk-wolf-large` (#60): `*_MODEL` / `*_BASE_MODEL` vars in `wrangler.toml`, the env fields, `RATES` and `overrides`/`allowedModels`/`dailyNeurons` in `src/worker.ts`, and a test in `tests/workers-ai.test.ts`. Remember the cost: it spends the shared daily neuron budget.
+
+## 3. An overflow gateway Flisk pays for (OmniRoute)
+
+When the free Workers AI allowance is used up, the same `/v1` calls can run on an OpenAI-compatible gateway with the operator's key. No catalog entry and no `PROVIDERS` row: it is the `overflow` upstream in `src/worker.ts`, built by `gatewayOverflow` in `src/openai.ts`.
+
+1. Host the gateway on a public https address (a Worker cannot reach `localhost`). Create one gateway key and set its spend limit there.
+2. `bunx wrangler@4 secret put OMNIROUTE_API_KEY`, and set the var `OMNIROUTE_BASE_URL` (https only; anything else turns the overflow off). Optional: `OMNIROUTE_MODEL` (default `auto`, or a combo name) and `OMNIROUTE_DAILY_LIMIT` (extra requests a day, default 100).
+3. It wins over `OPENAI_API_KEY` when both are set. Unset the secret to switch back.
+4. Allow only providers whose terms permit shared use. No cookie or consumer-subscription routes.
+5. Tests: `tests/openai.test.ts` (`gatewayOverflow`). `bun test` in `services/app/web`.
