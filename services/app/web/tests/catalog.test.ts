@@ -36,5 +36,7 @@ test("the previous GPT-6 Astra is listed, and every named OpenAI model uses an I
 
 test("Amazon Ergo runs on the visitor's Bedrock key with the Bedrock model ID", () => {
   // ID checked against the Amazon Bedrock model card and AWS API compatibility table on 2026-12-01
+  // Model ID and URL checked against https://opencode.ai/docs/zen/ on 2026-12-03.
+  expect(CATALOG.find((m) => m.id === "opencode-deepseek-v4-1-flash")).toMatchObject({ provider: "opencode", key: "opencode", model: "deepseek-v4.1-flash", free: false });
   expect(CATALOG.find((m) => m.id === "amazon-ergo")).toMatchObject({ provider: "bedrock", key: "bedrock", model: "amazon.ergo-1.0", free: false, new: true });
 });

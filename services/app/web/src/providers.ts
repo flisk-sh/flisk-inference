@@ -8,6 +8,9 @@ export const PROVIDERS: Record<string, Provider> = {
   anthropic: { label: "Claude (Anthropic)", url: "https://api.anthropic.com/v1/chat/completions", defaultModel: "claude-sonnet-4-5", tokenParam: "max_tokens", keyHint: "sk-ant-…" },
   openrouter: { label: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", defaultModel: "openai/gpt-4o-mini", tokenParam: "max_tokens", keyHint: "sk-or-…" },
   // Amazon Bedrock's OpenAI-compatible endpoint (bedrock-mantle, us-east-1). The key is a Bedrock API key, not an AWS access key.
+  // OpenCode Zen (OpenCode Console): chat/completions models only, from https://opencode.ai/docs/zen/ (checked 2026-12-03).
+  // Its free-tier models are for the OpenCode app only, so only paid models are offered here.
+  opencode: { label: "OpenCode Zen", url: "https://opencode.ai/inference/openai/v1/chat/completions", defaultModel: "deepseek-v4.1-flash", tokenParam: "max_tokens", keyHint: "OpenCode Zen API key" },
   bedrock: { label: "Amazon Bedrock", url: "https://bedrock-mantle.us-east-1.api.aws/v1/chat/completions", defaultModel: "amazon.ergo-1.0", tokenParam: "max_tokens", keyHint: "Bedrock API key" },
 };
 

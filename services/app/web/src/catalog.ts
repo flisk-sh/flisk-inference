@@ -3,7 +3,7 @@
 // with the visitor's own key for that provider (`key`), which never reaches us. An empty `model` means the visitor types it.
 export interface CatalogModel {
   id: string; name: string; provider: string; providerName: string; description: string;
-  price: "free" | "$" | "$$" | "$$$"; free: boolean; key: "" | "anthropic" | "openai" | "openrouter" | "bedrock"; model: string;
+  price: "free" | "$" | "$$" | "$$$"; free: boolean; key: "" | "anthropic" | "openai" | "openrouter" | "bedrock" | "opencode"; model: string;
   tags: string[];
   // A recently released model: pickers show a "new" label next to it.
   new?: boolean;
@@ -20,6 +20,7 @@ export const CATALOG: CatalogModel[] = [
   { id: "gpt-6-1-terra", name: "GPT-6.1 Terra", provider: "openai", providerName: "OpenAI", description: "A fast, efficient model for visual reasoning, computer use and clear writing. Needs your OpenAI key", price: "$", free: false, key: "openai", model: "gpt-6.1-terra", tags: ["fast"] },
   { id: "gpt-6-luna", name: "GPT-6 Luna", provider: "openai", providerName: "OpenAI", description: "OpenAI's most efficient model for focused, high-volume tasks. Needs your OpenAI key", price: "$", free: false, key: "openai", model: "gpt-6-luna", tags: ["fast"] },
   { id: "amazon-ergo", name: "Amazon Ergo", provider: "bedrock", providerName: "Amazon", description: "Amazon's open-weight model for coding agents (1.1T parameters, mixture of experts). Needs your Amazon Bedrock API key", price: "$", free: false, key: "bedrock", model: "amazon.ergo-1.0", tags: ["code", "reasoning"], new: true },
+  { id: "opencode-deepseek-v4-1-flash", name: "DeepSeek V4.1 Flash (OpenCode Zen)", provider: "opencode", providerName: "OpenCode", description: "Fast, low-cost coding model through OpenCode Zen. Needs your OpenCode Zen API key", price: "$", free: false, key: "opencode", model: "deepseek-v4.1-flash", tags: ["code", "fast"] },
   { id: "openai", name: "OpenAI", provider: "openai", providerName: "OpenAI", description: "Any OpenAI model: type its name from your OpenAI model list", price: "$$", free: false, key: "openai", model: "", tags: [] },
   { id: "openrouter", name: "OpenRouter", provider: "openrouter", providerName: "OpenRouter", description: "Hundreds of models (Gemini, Llama, DeepSeek, Kimi, Qwen) with one OpenRouter key", price: "$", free: false, key: "openrouter", model: "", tags: [] },
 ];

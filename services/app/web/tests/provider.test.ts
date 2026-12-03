@@ -59,7 +59,7 @@ describe("saved provider key", () => {
   });
   it("runs calls on the person's own account and does not count them in the shared daily limit", async () => {
     const { p, cookie, chat } = await setup();
-    for (const [provider, url, field] of [["openai", "https://api.openai.com/v1/chat/completions", "max_completion_tokens"], ["anthropic", "https://api.anthropic.com/v1/chat/completions", "max_tokens"], ["openrouter", "https://openrouter.ai/api/v1/chat/completions", "max_tokens"], ["bedrock", "https://bedrock-mantle.us-east-1.api.aws/v1/chat/completions", "max_tokens"]] as const) {
+    for (const [provider, url, field] of [["openai", "https://api.openai.com/v1/chat/completions", "max_completion_tokens"], ["anthropic", "https://api.anthropic.com/v1/chat/completions", "max_tokens"], ["openrouter", "https://openrouter.ai/api/v1/chat/completions", "max_tokens"], ["bedrock", "https://bedrock-mantle.us-east-1.api.aws/v1/chat/completions", "max_tokens"], ["opencode", "https://opencode.ai/inference/openai/v1/chat/completions", "max_tokens"]] as const) {
       await p.fetch(new Request(`${BASE}/api/provider`, j(cookie, { provider, key: "sk-test-1234567890" }, "PUT")));
       const res = await chat();
       expect(res.status).toBe(200);
