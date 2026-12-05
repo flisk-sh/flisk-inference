@@ -36,9 +36,9 @@ async function audioFrom(req: Request): Promise<{ audio: unknown } | { res: Resp
     let file: unknown;
     try { file = (await req.formData()).get("file"); } catch { return { res: sttError(400, "invalid_request", "the multipart body could not be read") }; }
     if (!isObject(file) || typeof file.arrayBuffer !== "function") return { res: sttError(400, "invalid_request", "missing the file part") };
-    const size = (file as Blob).size;
+    const size = (file as unknown as Blob).size;
     if (size > (STT_MAX_BASE64 / 4) * 3) return { res: tooLarge() };
-    return { audio: toBase64(new Uint8Array(await (file as Blob).arrayBuffer())) };
+    return { audio: toBase64(new Uint8Array(await (file as unknown as Blob).arrayBuffer())) };
   }
   let text: string;
   try { text = await req.text(); } catch { return { res: sttError(400, "invalid_request", "the body could not be read") }; }

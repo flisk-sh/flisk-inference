@@ -211,7 +211,7 @@ function sqliteD1(sql: Database): D1 {
 describe("POST /v1/audio/transcribe: limits on the D1 store", () => {
   const d1 = () => {
     const sql = new Database(":memory:");
-    for (const n of ["0001_kv.sql", "0002_tables.sql", "0003_provider_keys.sql", "0004_stt_days.sql"]) sql.exec(readFileSync(join(import.meta.dir, "..", "migrations", n), "utf-8"));
+    for (const n of ["0001_kv.sql", "0002_tables.sql", "0003_provider_keys.sql", "0006_stt_days.sql"]) sql.exec(readFileSync(join(import.meta.dir, "..", "migrations", n), "utf-8"));
     return d1Store(sqliteD1(sql), () => "test-secret");
   };
   it("counts the login across its keys and the day across logins", async () => {
