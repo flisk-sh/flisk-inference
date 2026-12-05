@@ -5,7 +5,7 @@ import { openAiChunks, SSE_HEADERS, wholeAsChunks } from "./sse";
  *  That is a limit, not a server fault: say so in plain words with a 429 and the reset time, instead of a raw 502 that names a paid plan. */
 export function modelFailure(e: unknown): Response {
   const m = (e as Error)?.message ?? String(e);
-  if (/\b4006\b|daily free allocation/i.test(m)) return Response.json({ error: { message: "the free beta's model budget is used up for today; it resets at 00:00 UTC", type: "rate_limit_error" } }, { status: 429, headers: { "retry-after": String(Math.max(60, Math.ceil((Date.parse(new Date().toISOString().slice(0, 10)) + 864e5 - Date.now()) / 1000))) } });
+  if (/\b4006\b|daily free allocation/i.test(m)) return Response.json({ error: { message: "the free tier's model budget is used up for today; it resets at 00:00 UTC", type: "rate_limit_error" } }, { status: 429, headers: { "retry-after": String(Math.max(60, Math.ceil((Date.parse(new Date().toISOString().slice(0, 10)) + 864e5 - Date.now()) / 1000))) } });
   return Response.json({ error: { message: `model call failed: ${m}`, type: "api_error" } }, { status: 502 });
 }
 

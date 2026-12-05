@@ -398,7 +398,7 @@ export function createPortal(opts: PortalOptions) {
       const canSpill = !!opts.overflow && (db.total?.[today] ?? 0) < (opts.dailyLimit ?? 0) + opts.overflow.dailyLimit;
       let spill = false; // this call runs on the overflow upstream, not on the free allowance
       if (opts.dailyLimit && (db.total?.[today] ?? 0) >= opts.dailyLimit) {
-        if (!canSpill) return json(429, { error: { message: `the free beta's shared daily limit of ${opts.dailyLimit} requests is used up; it resets at 00:00 UTC${sponsor}` } });
+        if (!canSpill) return json(429, { error: { message: `the free tier's shared daily limit of ${opts.dailyLimit} requests is used up; it resets at 00:00 UTC${sponsor}` } });
         spill = true;
       }
 
@@ -420,7 +420,7 @@ export function createPortal(opts: PortalOptions) {
           const outCap = Math.min(Number(parsed.max_tokens) || cap, cap);
           const worst = Math.ceil(body.length / 4) * n.perInputToken + outCap * n.perOutputToken;
           if ((db.neurons?.[today] ?? 0) + worst > n.budget) {
-            if (!canSpill) return json(429, { error: { message: `the free beta's shared daily model budget is used up; it resets at 00:00 UTC${sponsor}` } });
+            if (!canSpill) return json(429, { error: { message: `the free tier's shared daily model budget is used up; it resets at 00:00 UTC${sponsor}` } });
             spill = true;
           }
         }
