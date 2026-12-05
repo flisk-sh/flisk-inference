@@ -21,6 +21,14 @@ CHAT_BASE_MODEL = "@cf/qwen/qwen3.8-27b"
 # Flisk Wolf Large: Inkling 2 Small (Thinking Machines, 594B MoE) on Workers AI. Needs the Workers Paid plan; remove LARGE_BASE_MODEL to turn it off.
 LARGE_MODEL = "flisk-wolf-large"
 LARGE_BASE_MODEL = "@cf/thinkingmachines/inkling-2-small"
+# Fallback chat model (src/fallback.ts), a small Workers AI model for chat (INFERENCE_FALLBACK_MODEL in chat). Its own allowance, apart from
+# Wolf's in both directions: its own requests a day per key (FALLBACK_DAILY_LIMIT, default 300), its own neuron budget for all keys
+# (FALLBACK_DAILY_NEURONS, default 2000, a placeholder: see README), and its own per-minute limit. Remove FALLBACK_BASE_MODEL to turn it off.
+# The base model has no price in RATES, so it is counted at the dearest rate.
+FALLBACK_MODEL = "flisk-wolf-chat-lite"
+FALLBACK_BASE_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct"
+FALLBACK_DAILY_LIMIT = "300"
+FALLBACK_DAILY_NEURONS = "2000"
 # Anthropic Messages API (POST /v1/messages, ANTHROPIC_BASE_URL=https://inference.flisk.si for Claude Code): a Workers AI model that reads
 # images and calls tools, whatever model name the caller sends. Its own limit per key a day; not part of the shared totals below.
 # Remove AGENT_BASE_MODEL to turn it off.
@@ -38,10 +46,24 @@ SPONSOR_URL = "https://github.com/sponsors/flisk-sh"
 # effort (about 190 at medium; a website reply about 650); a short flisk-wolf call about 80, a 64 KB prompt up to ~1,100. The account's free
 # allowance is 10,000 a day, shared with gardener.flisk.si (~2,000) and the docs Ask on Helpdock (~2,800); calls fail past it.
 DAILY_NEURONS = "5500"
+# POST /v1/choices (structured answers for chat.flisk.si): one small Workers AI model with its own daily call cap. Its calls
+# are not in DAILY_LIMIT or DAILY_NEURONS, and chat calls do not use its cap. The model id is a guess: check it in the Workers AI catalog.
+# Its calls still draw on the account's free neuron allowance above, so keep this cap small.
+CHOICES_BASE_MODEL = "@cf/meta/llama-3.2-3b-instruct"
+CHOICES_DAILY_LIMIT = "100"
+
+# Speech to text: POST /v1/audio/transcribe (and OpenAI's POST /v1/audio/transcriptions), Whisper on Workers AI. Contract: README.md ("Speech to text").
+# Its own budget: it never reads or writes the chat limits, the neuron budget or the day totals. Each call also spends the account's
+# shared Workers AI allowance, so heavy transcription can make chat fail earlier (the same 4006 error, shown as a 429 in chat).
+# NEEDS A DECISION: the two limits below are placeholders, not priced. STT_DAILY_LIMIT: transcriptions a UTC day, all keys (default 200).
+# STT_PER_LOGIN_DAILY_LIMIT: per GitHub account a UTC day (default 20). A value of 0 or a non-number falls back to the default.
+STT_BASE_MODEL = "@cf/openai/whisper-large-v3-turbo"
+STT_DAILY_LIMIT = "200"
+STT_PER_LOGIN_DAILY_LIMIT = "20"
 
 # Image generation (POST /v1/images/generate, FLUX.1 schnell on Workers AI). Its own caps, counted per UTC day and separate from chat.
 # IMAGE_PER_LOGIN_DAILY_LIMIT: draws per login a day (default 6). IMAGE_DAILY_LIMIT: draws for everybody a day (default 40). "0" allows no draws.
-# Its neurons are NOT in DAILY_NEURONS, so keep IMAGE_DAILY_LIMIT small enough for the account's free allowance. Needs migrations/0004_image_draws.sql.
+# Its neurons are NOT in DAILY_NEURONS, so keep IMAGE_DAILY_LIMIT small enough for the account's free allowance. Needs migrations/0007_image_draws.sql.
 IMAGE_BASE_MODEL = "@cf/black-forest-labs/flux-1-schnell"
 IMAGE_PER_LOGIN_DAILY_LIMIT = "6"
 IMAGE_DAILY_LIMIT = "40"

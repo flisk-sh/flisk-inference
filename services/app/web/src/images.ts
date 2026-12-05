@@ -27,7 +27,7 @@ export interface ImagesOptions {
   now?: () => number;   // the clock, in ms; tests inject one to cross UTC midnight
 }
 
-/** Counters in D1 (migrations/0004_image_draws.sql): one row per (day, scope), scope "all" or "login:<login>". */
+/** Counters in D1 (migrations/0007_image_draws.sql): one row per (day, scope), scope "all" or "login:<login>". */
 export function d1DrawCounter(db: D1): DrawCounter {
   const take = async (day: string, scope: string, limit: number): Promise<boolean> => {
     await db.prepare("INSERT OR IGNORE INTO image_draws (day, scope, n) VALUES (?, ?, 0)").bind(day, scope).run();

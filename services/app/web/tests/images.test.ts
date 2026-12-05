@@ -36,7 +36,7 @@ type Run = (model: string, input: Record<string, unknown>) => Promise<unknown>;
 function make(opts: { run?: Run; perLoginDaily?: number; dailyLimit?: number; chatDailyLimit?: number; timeoutMs?: number; images?: boolean } = {}) {
   dir = mkdtempSync(join(tmpdir(), "images-"));
   const db = new Database(":memory:");
-  db.run(migration("0004_image_draws.sql"));
+  db.run(migration("0007_image_draws.sql"));
   modelCalls = [];
   upstreamCalls = 0;
   const run: Run = async (model, input) => { modelCalls.push({ model, input }); return opts.run ? opts.run(model, input) : { image: JPEG }; };

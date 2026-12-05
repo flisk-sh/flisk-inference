@@ -49,16 +49,49 @@ export function d1Store(db: D1, secret: () => string): Store {
       await run("INSERT INTO provider_keys (user_id, provider, model, sealed, last4, updated) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET provider = excluded.provider, model = excluded.model, sealed = excluded.sealed, last4 = excluded.last4, updated = excluded.updated", r.userId, r.provider, r.model, r.sealed, r.last4, r.updated);
     },
     async deleteProvider(userId: string) { await run("DELETE FROM provider_keys WHERE user_id = ?", userId); },
+    async sttUsage(day, userId) {
+      const r = await db.prepare("SELECT COALESCE(SUM(requests), 0) AS total, COALESCE(SUM(CASE WHEN user_id = ? THEN requests ELSE 0 END), 0) AS mine FROM stt_days WHERE day = ?").bind(userId, day).first<{ total: number; mine: number }>();
+      return { total: Number(r?.total ?? 0), mine: Number(r?.mine ?? 0) };
+    },
+    async recordStt(userId, day) {
+      const prune = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+      await db.batch([
+        db.prepare("INSERT INTO stt_days (day, user_id, requests) VALUES (?, ?, 1) ON CONFLICT(day, user_id) DO UPDATE SET requests = requests + 1").bind(day, userId),
+        db.prepare("DELETE FROM stt_days WHERE day < ?").bind(prune),
+      ]);
+    },
+    async fallbackToday(keyId, day) {
+      const [mine, all] = await Promise.all([
+        db.prepare("SELECT requests FROM fallback_days WHERE key_id = ? AND day = ?").bind(keyId, day).first<{ requests: number }>(),
+        db.prepare("SELECT COALESCE(SUM(neurons), 0) AS neurons FROM fallback_days WHERE day = ?").bind(day).first<{ neurons: number }>(),
+      ]);
+      return { requests: mine?.requests ?? 0, neurons: Number(all?.neurons ?? 0) };
+    },
+    async fallbackUse(keyId, day, neurons) {
+      const prune = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+      await db.batch([
+        db.prepare("INSERT INTO fallback_days (key_id, day, requests, neurons) VALUES (?, ?, 1, ?) ON CONFLICT(key_id, day) DO UPDATE SET requests = requests + 1, neurons = neurons + excluded.neurons").bind(keyId, day, neurons),
+        db.prepare("DELETE FROM fallback_days WHERE day < ?").bind(prune),
+      ]);
+    },
     async recordUse(keyId, day, use) {
       const prune = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
       await db.batch([
         db.prepare("UPDATE keys SET requests = requests + 1, input = input + ?, output = output + ?, last_used = ? WHERE id = ?").bind(use.input, use.output, new Date().toISOString(), keyId),
         db.prepare("INSERT INTO key_days (key_id, day, requests, input, output) VALUES (?, ?, 1, ?, ?) ON CONFLICT(key_id, day) DO UPDATE SET requests = requests + 1, input = input + excluded.input, output = output + excluded.output").bind(keyId, day, use.input, use.output),
-        ...(use.own ? [] : [
+        // /v1/choices: its own table, so the chat totals and neurons do not move.
+        ...(use.choice ? [
+          db.prepare("INSERT INTO choice_days (day, requests) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET requests = requests + 1").bind(day),
+          db.prepare("DELETE FROM choice_days WHERE day < ?").bind(prune),
+        ] : use.own ? [] : [
           db.prepare("INSERT INTO day_totals (day, requests, neurons) VALUES (?, 1, ?) ON CONFLICT(day) DO UPDATE SET requests = requests + 1, neurons = neurons + excluded.neurons").bind(day, use.neurons),
           db.prepare("DELETE FROM day_totals WHERE day < ?").bind(prune),
         ]),
       ]);
+    },
+    async choicesToday(day) {
+      const r = await db.prepare("SELECT requests FROM choice_days WHERE day = ?").bind(day).first<{ requests: number }>();
+      return r?.requests ?? 0;
     },
   };
 }
