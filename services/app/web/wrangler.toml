@@ -39,6 +39,16 @@ SPONSOR_URL = "https://github.com/sponsors/flisk-sh"
 # allowance is 10,000 a day, shared with gardener.flisk.si (~2,000) and the docs Ask on Helpdock (~2,800); calls fail past it.
 DAILY_NEURONS = "5500"
 
+# Vision: POST /v1/chat/completions with exactly one image (PNG, JPEG or WebP, data: URL, at most 3,000,000 bytes), a plain-text answer.
+# VISION_MODEL is the public name (chat sends it). VISION_BASE_MODELS are the Workers AI models, tried in order; the next one answers when a call
+# fails or answers nothing. Own counters, separate from the chat limits: VISION_DAILY_LIMIT per key a day, VISION_DAILY_REQUESTS for all keys a day.
+# The defaults (10 and 50) are a guess, not measured: the neuron cost of these models is not in RATES, and vision does not count in DAILY_NEURONS.
+# Set VISION_MODEL to "" to turn vision off. Migration 0004_vision.sql adds its tables.
+VISION_MODEL = "flisk-wolf-vision"
+VISION_BASE_MODELS = "@cf/meta/llama-3.2-11b-vision-instruct,@cf/llava-hf/llava-1.5-7b-hf"
+VISION_DAILY_LIMIT = "10"
+VISION_DAILY_REQUESTS = "50"
+
 # Problems go to traces.flisk.si (flisk-sh/traces). Secret TRACE_KEY is this app's key there.
 [[services]]
 binding = "TRACES"

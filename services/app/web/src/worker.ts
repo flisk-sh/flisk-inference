@@ -1,6 +1,6 @@
 // Cloudflare entry: the portal on a Worker, users and keys in D1, the model on Workers AI. Deploy: see DEPLOY.md.
 import modelfile from "../../../../deploy/Modelfile";
-import { type D1, d1Store } from "./d1-store";
+import { type D1, d1Store, d1VisionCounter } from "./d1-store";
 import { browserModelsResponse } from "./browser-models";
 import { runnerResponse } from "./browser-runner";
 import { catalogResponse } from "./catalog";
@@ -10,6 +10,7 @@ import { createPortal } from "./portal";
 import { withSecurityHeaders } from "./security-headers";
 import { callEvents, sendTrace, type TraceEnv } from "./trace";
 import { type AiBinding, parseModelfile, workersAiUpstream } from "./workers-ai";
+import { DEFAULT_VISION_BASE_MODELS, VISION_MODEL } from "./vision";
 
 interface Env {
   DB: D1; AI: AiBinding; ASSETS: { fetch(req: Request): Promise<Response> };
@@ -18,6 +19,7 @@ interface Env {
   AGENT_MODEL?: string; AGENT_BASE_MODEL?: string; AGENT_DAILY_LIMIT?: string; OPENROUTER_API_KEY?: string; AGENT_FALLBACK_MODEL?: string; // POST /v1/messages (Anthropic format)
   OPENAI_API_KEY?: string; OPENAI_MODEL?: string; OPENAI_DAILY_LIMIT?: string; // overflow on OpenAI when the free allowance is used up
   OMNIROUTE_API_KEY?: string; OMNIROUTE_BASE_URL?: string; OMNIROUTE_MODEL?: string; OMNIROUTE_DAILY_LIMIT?: string; // or on an OmniRoute gateway (wins over OpenAI)
+  VISION_MODEL?: string; VISION_BASE_MODELS?: string; VISION_DAILY_LIMIT?: string; VISION_DAILY_REQUESTS?: string; // one image on /v1/chat/completions (src/vision.ts)
 }
 type Bindings = Env & TraceEnv;
 
@@ -71,6 +73,9 @@ function handle(req: Request, env: Env): Promise<Response> {
     const largeBase = env.LARGE_MODEL && env.LARGE_BASE_MODEL ? env.LARGE_BASE_MODEL : undefined;
     const gw = gatewayOverflow(env);
     const [largeIn, largeOut] = largeBase ? (RATES[largeBase] ?? DEAREST) : DEAREST;
+    // Vision: VISION_MODEL unset means flisk-wolf-vision; set to an empty string to turn it off. Its models are tried in order.
+    const visionModel = env.VISION_MODEL ?? VISION_MODEL;
+    const visionModels = (env.VISION_BASE_MODELS ?? "").split(",").map((m) => m.trim()).filter(Boolean);
     portal ??= createPortal({
       name: env.PORTAL_NAME ?? "Flisk Inference",
       publicUrl: env.PUBLIC_URL,
@@ -78,7 +83,9 @@ function handle(req: Request, env: Env): Promise<Response> {
       upstream: workersAiUpstream({ ai: env.AI, model: env.MODEL, publicModel: env.PUBLIC_MODEL, prelude: parseModelfile(modelfile), others: { ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: [] } : {}), ...(largeBase ? { [env.LARGE_MODEL as string]: [] } : {}) },
         overrides: { ...(env.CHAT_MODEL && chatBase ? { [env.CHAT_MODEL]: { model: chatBase, systemSuffix: chatBase.includes("qwen3-30b") ? "\n/no_think" : undefined, reasoningEffort: chatBase.includes("qwen3.8") ? "low" : undefined, maxTokens: CHAT_MAX_TOKENS } } : {}),
           ...(largeBase ? { [env.LARGE_MODEL as string]: { model: largeBase, reasoningEffort: "low", maxTokens: CHAT_MAX_TOKENS } } : {}) } }),
-      allowedModels: [env.PUBLIC_MODEL, ...(env.CHAT_MODEL ? [env.CHAT_MODEL] : []), ...(largeBase ? [env.LARGE_MODEL as string] : [])],
+      allowedModels: [env.PUBLIC_MODEL, ...(env.CHAT_MODEL ? [env.CHAT_MODEL] : []), ...(largeBase ? [env.LARGE_MODEL as string] : []), ...(visionModel ? [visionModel] : [])],
+      vision: visionModel ? { publicModel: visionModel, models: visionModels.length ? visionModels : DEFAULT_VISION_BASE_MODELS, ai: env.AI, dailyLimit: Number(env.VISION_DAILY_LIMIT) || 10,
+        totalLimit: Number(env.VISION_DAILY_REQUESTS) || 50, counter: d1VisionCounter(env.DB) } : undefined,
       github: env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET ? { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET } : undefined,
       allowedLogins: (env.ALLOWED_LOGINS ?? "").split(",").map((x) => x.trim()).filter(Boolean),
       dailyLimit: Number(env.DAILY_LIMIT) || undefined,

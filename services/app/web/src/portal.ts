@@ -9,8 +9,9 @@ import { open, PROVIDERS, seal } from "./providers";
 import { pickerHtml, PICKER_JS } from "./picker";
 import { anthropicError, messageAsEvents, type agentUpstream } from "./anthropic";
 import { COGITO_HEADERS, cogitoFrames, cogitoLevel, wantsCogito } from "./cogito";
-import type { ChatMessage } from "./workers-ai";
+import type { AiBinding, ChatMessage } from "./workers-ai";
 import { zhPage } from "./zh";
+import { answerImage, visionCheck, visionCompletion, type VisionCounter } from "./vision";
 
 export interface GithubUser { id: number | string; login: string; name?: string | null; avatar_url?: string }
 export interface PortalOptions {
@@ -41,6 +42,8 @@ export interface PortalOptions {
   maxBody?: number;                   // bytes
   // POST /v1/messages (Anthropic format, e.g. Claude Code): one vision + tool model, its own daily request limit and body size (screenshots).
   agent?: { run: ReturnType<typeof agentUpstream>; dailyLimit: number; maxBody: number };
+  // POST /v1/chat/completions with one image (vision.ts): its own per-key and all-key daily request limits, never the chat limits.
+  vision?: { publicModel: string; models: string[]; ai: AiBinding; dailyLimit: number; totalLimit: number; counter: VisionCounter };
   ratePerMinute?: number;             // per API key
   maxActiveKeys?: number;             // per user
   allowedLogins?: string[];           // only these GitHub logins may sign in (case-insensitive); empty or missing: anyone
@@ -366,6 +369,29 @@ export function createPortal(opts: PortalOptions) {
         if (!r.ok) return anthropicError(r.status, r.message, "api_error");
         await opts.store.recordUse(key.id, day, { input: r.usage.prompt_tokens, output: r.usage.completion_tokens, neurons: 0, own: true });
         return parsed.stream === true ? messageAsEvents(r.message) : json(200, r.message);
+      }
+      // An image (or the vision model's name) on chat: answered by vision.ts with its own limits. Checked before the chat limits, so a
+      // refused or invalid image costs nothing, and the chat model's upstream never sees it.
+      if (opts.vision && req.method === "POST" && path === "/v1/chat/completions") {
+        const v = opts.vision;
+        const check = visionCheck(await req.clone().text(), { publicModel: v.publicModel, forceStream: co });
+        if (check) {
+          if (!check.ok) return json(check.status, { error: { message: check.message, type: "invalid_request_error" } });
+          const nowMs = Date.now();
+          const vkey = `vision:${key.id}`; // its own per-minute count, apart from the chat one
+          const recentV = (rate.get(vkey) ?? []).filter((t) => nowMs - t < 60_000);
+          if (recentV.length >= ratePerMinute) return json(429, { error: { message: `rate limit: ${ratePerMinute} requests per minute`, type: "rate_limit_error" } });
+          rate.set(vkey, [...recentV, nowMs]);
+          const day = new Date().toISOString().slice(0, 10);
+          const used = await v.counter.count(key.id, day);
+          if (used.key >= v.dailyLimit) return json(429, { error: { message: `this key's daily limit of ${v.dailyLimit} image requests is used up; it resets at 00:00 UTC`, type: "rate_limit_error" } });
+          if (used.total >= v.totalLimit) return json(429, { error: { message: `the daily limit of ${v.totalLimit} image requests for all keys is used up; it resets at 00:00 UTC`, type: "rate_limit_error" } });
+          await v.counter.record(key.id, day);
+          const answer = await answerImage(v.ai, v.models, check.request);
+          if (!answer) return json(503, { error: { message: "no image model answered; try again later", type: "api_error" } });
+          await opts.store.recordUse(key.id, day, { input: answer.usage.prompt_tokens, output: answer.usage.completion_tokens, neurons: 0, own: true });
+          return json(200, visionCompletion(answer));
+        }
       }
       if (req.method === "GET" && path === "/v1/models" && opts.allowedModels?.length)
         return json(200, { object: "list", data: opts.allowedModels.map((id) => ({ id, object: "model", owned_by: opts.name ?? "portal" })) });
