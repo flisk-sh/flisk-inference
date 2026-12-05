@@ -39,6 +39,8 @@ function slow(store: Store, ms = 15, onRecordUse?: () => void): Store {
     getProvider: async (id) => { await sleep(ms); return store.getProvider(id); },
     putProvider: async (r) => { await sleep(ms); return store.putProvider(r); },
     deleteProvider: async (id) => { await sleep(ms); return store.deleteProvider(id); },
+    fallbackToday: async (keyId, day) => { await sleep(ms); return store.fallbackToday(keyId, day); },
+    fallbackUse: async (keyId, day, neurons) => { await sleep(ms); return store.fallbackUse(keyId, day, neurons); },
   };
 }
 

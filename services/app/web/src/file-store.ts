@@ -41,6 +41,13 @@ export function fileStore(dataDir: string): Store {
         for (const x of Object.keys(db.neurons)) if (x < new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)) delete db.neurons[x];
       }
     }),
+    fallbackToday: async (keyId, day) => { await chain; const f = read().fallback?.[day]; return { requests: f?.requests[keyId] ?? 0, neurons: f?.neurons ?? 0 }; },
+    fallbackUse: (keyId, day, neurons) => tx((db) => {
+      const fb = (db.fallback ??= {});
+      const f = (fb[day] ??= { neurons: 0, requests: {} });
+      f.neurons += neurons; f.requests[keyId] = (f.requests[keyId] ?? 0) + 1;
+      for (const x of Object.keys(fb)) if (x < new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)) delete fb[x];
+    }),
     async secret() {
       if (!existsSync(secretFile)) writeFileSync(secretFile, randomBytes(32).toString("hex"), { mode: 0o600 });
       return readFileSync(secretFile, "utf-8").trim();

@@ -41,6 +41,9 @@ export interface PortalOptions {
   maxBody?: number;                   // bytes
   // POST /v1/messages (Anthropic format, e.g. Claude Code): one vision + tool model, its own daily request limit and body size (screenshots).
   agent?: { run: ReturnType<typeof agentUpstream>; dailyLimit: number; maxBody: number };
+  // The fallback chat model (src/fallback.ts): `publicModel` is answered by `upstream` and counted apart from everything else.
+  // Its own daily request limit per key, its own neuron budget for all keys, and its own per-minute limit (ratePerMinute, counted apart).
+  fallback?: { publicModel: string; upstream: (path: string, init: RequestInit) => Promise<Response>; dailyLimit: number; dailyNeurons: number; perInputToken: number; perOutputToken: number; maxOutputTokens: number };
   ratePerMinute?: number;             // per API key
   maxActiveKeys?: number;             // per user
   allowedLogins?: string[];           // only these GitHub logins may sign in (case-insensitive); empty or missing: anyone
@@ -50,7 +53,8 @@ export interface PortalOptions {
 export interface User { id: string; login: string; name: string; avatar: string; created: string }
 interface Day { requests: number; input: number; output: number }
 export interface Key { daily?: Record<string, Day>; id: string; userId: string; name: string; hash: string; prefix: string; last4: string; created: string; lastUsed: string | null; requests: number; input: number; output: number; revoked: boolean }
-export interface Db { users: Record<string, User>; keys: Key[]; total?: Record<string, number>; neurons?: Record<string, number> }
+// `fallback` is the fallback chat model's own counters per UTC day (src/fallback.ts): its neurons, and each key's requests.
+export interface Db { users: Record<string, User>; keys: Key[]; total?: Record<string, number>; neurons?: Record<string, number>; fallback?: Record<string, { neurons: number; requests: Record<string, number> }> }
 // What one successful model call adds. `neurons` is the Workers AI cost of the call (0 when there is no neuron budget).
 export interface Use { input: number; output: number; neurons: number; own?: boolean } // own: ran on the person's own provider account, so it does not count against the shared daily totals
 export interface ProviderRow { userId: string; provider: string; model: string; sealed: string; last4: string; updated: string }
@@ -66,6 +70,8 @@ export interface Store {
   putProvider(row: ProviderRow): Promise<void>;
   deleteProvider(userId: string): Promise<void>;
   recordUse(keyId: string, day: string, use: Use): Promise<void>; // adds one request and the tokens to the key, its day and the day's totals
+  fallbackToday(keyId: string, day: string): Promise<{ requests: number; neurons: number }>; // this key's fallback calls on the day, and the fallback's neurons on the day (all keys)
+  fallbackUse(keyId: string, day: string, neurons: number): Promise<void>; // one fallback call: this key's count and the fallback's neurons, not the shared totals
 }
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -177,6 +183,36 @@ export function createPortal(opts: PortalOptions) {
     if (text.length > limit) throw Object.assign(new Error("body too large"), { status: 413 });
     return text ? (JSON.parse(text) as Record<string, unknown>) : {};
   }
+  // The fallback chat model (opts.fallback). Its per-minute counter is `fallbackRate`, apart from `rate`, and its daily count and
+  // neurons are its own (Store.fallbackToday / fallbackUse), so it never adds to the shared totals and Wolf never counts here.
+  const fallbackRate = new Map<string, number[]>();
+  async function fallbackChat(keyId: string, parsed: Record<string, unknown>, fb: NonNullable<PortalOptions["fallback"]>): Promise<Response> {
+    const now = Date.now();
+    const recent = (fallbackRate.get(keyId) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= ratePerMinute) return json(429, { error: { message: `rate limit: ${ratePerMinute} requests per minute` } });
+    fallbackRate.set(keyId, [...recent, now]);
+    const day = new Date(now).toISOString().slice(0, 10);
+    const used = await opts.store.fallbackToday(keyId, day);
+    if (used.requests >= fb.dailyLimit) return json(429, { error: { message: `this key's daily limit of ${fb.dailyLimit} ${fb.publicModel} requests is used up; it resets at 00:00 UTC` } });
+    // Refuse before the call when this one could cross the budget: about 4 characters a token in, the output cap out.
+    const body = JSON.stringify(parsed);
+    const outCap = Math.min(Number(parsed.max_tokens) || fb.maxOutputTokens, fb.maxOutputTokens);
+    const worst = Math.ceil(body.length / 4) * fb.perInputToken + outCap * fb.perOutputToken;
+    if (used.neurons + worst > fb.dailyNeurons) return json(429, { error: { message: `the ${fb.publicModel} daily budget is used up; it resets at 00:00 UTC` } });
+    const up = await fb.upstream("/v1/chat/completions", { method: "POST", headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(120_000) });
+    // A failed call is not counted, as for the other models.
+    if (!up.ok) return new Response(await up.text(), { status: up.status, headers: { "content-type": up.headers.get("content-type") ?? "application/json" } });
+    const spent = (u: { prompt_tokens?: number; completion_tokens?: number } | undefined) => (u?.prompt_tokens ?? 0) * fb.perInputToken + (u?.completion_tokens ?? 0) * fb.perOutputToken;
+    if (up.body && (up.headers.get("content-type") ?? "").includes("text/event-stream")) {
+      return new Response(meterStream(up.body, (u) => opts.store.fallbackUse(keyId, day, spent(u))), { headers: SSE_HEADERS });
+    }
+    const text = await up.text();
+    let usage: { prompt_tokens?: number; completion_tokens?: number } | undefined;
+    try { usage = (JSON.parse(text) as { usage?: typeof usage }).usage; } catch { /* not JSON: count the request only */ }
+    await opts.store.fallbackUse(keyId, day, spent(usage));
+    return new Response(text, { headers: { "content-type": "application/json" } });
+  }
+
   // A cross-site page cannot set a same-origin Origin header; SameSite=Lax cookies cover the rest.
   const sameOrigin = (req: Request) => !req.headers.get("origin") || req.headers.get("origin") === opts.publicUrl;
 
@@ -366,6 +402,11 @@ export function createPortal(opts: PortalOptions) {
         if (!r.ok) return anthropicError(r.status, r.message, "api_error");
         await opts.store.recordUse(key.id, day, { input: r.usage.prompt_tokens, output: r.usage.completion_tokens, neurons: 0, own: true });
         return parsed.stream === true ? messageAsEvents(r.message) : json(200, r.message);
+      }
+      // The fallback model is answered and counted apart, before the shared limits below (which Wolf uses). Other models pass through.
+      if (opts.fallback && req.method === "POST" && path === "/v1/chat/completions") {
+        const peek = await readJson(req.clone());
+        if (peek.model === opts.fallback.publicModel) return fallbackChat(key.id, peek, opts.fallback);
       }
       if (req.method === "GET" && path === "/v1/models" && opts.allowedModels?.length)
         return json(200, { object: "list", data: opts.allowedModels.map((id) => ({ id, object: "model", owned_by: opts.name ?? "portal" })) });
