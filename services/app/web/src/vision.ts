@@ -6,7 +6,7 @@ import { Buffer } from "node:buffer";
 import type { AiBinding } from "./workers-ai";
 
 export const VISION_MODEL = "flisk-wolf-vision";
-export const DEFAULT_VISION_BASE_MODELS = ["@cf/meta/llama-3.2-11b-vision-instruct", "@cf/llava-hf/llava-1.5-7b-hf"];
+export const DEFAULT_VISION_BASE_MODELS = ["@cf/meta/llama-3.2-11b-vision-instruct", "@cf/google/gemma-4-26b-a4b-it"];
 /** The decoded picture, in bytes. Bigger is refused with 413 before any model call. */
 export const VISION_MAX_IMAGE_BYTES = 3_000_000;
 /** The whole request body, in characters: the largest picture as base64 (4 characters per 3 bytes) and room for the text around it. */

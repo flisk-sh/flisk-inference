@@ -74,7 +74,7 @@ IMAGE_DAILY_LIMIT = "40"
 # The defaults (10 and 50) are a guess, not measured: the neuron cost of these models is not in RATES, and vision does not count in DAILY_NEURONS.
 # Set VISION_MODEL to "" to turn vision off. Migration 0008_vision.sql adds its tables.
 VISION_MODEL = "flisk-wolf-vision"
-VISION_BASE_MODELS = "@cf/meta/llama-3.2-11b-vision-instruct,@cf/llava-hf/llava-1.5-7b-hf"
+VISION_BASE_MODELS = "@cf/meta/llama-3.2-11b-vision-instruct,@cf/google/gemma-4-26b-a4b-it"
 VISION_DAILY_LIMIT = "10"
 VISION_DAILY_REQUESTS = "50"
 
