@@ -14,6 +14,8 @@ export const VISION_MAX_BODY_CHARS = Math.ceil(VISION_MAX_IMAGE_BYTES / 3) * 4 +
 /** The most tokens an answer may have. A larger max_tokens is cut to this; a missing or bad one gets the default. */
 export const VISION_MAX_TOKENS = 1200;
 const DEFAULT_MAX_TOKENS = 600;
+/** Extra tokens a reasoning model may think with before it answers. Not shown to the caller. */
+export const REASONING_HEADROOM = 2000;
 const PROMPT_IF_NO_TEXT = "Describe this image.";
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
@@ -101,7 +103,10 @@ function lastUserContent(messages: unknown): unknown {
  *  the picture as a data URL inside a chat message, as src/anthropic.ts sends images to Workers AI. Neither is checked against the live binding. */
 export function visionInput(model: string, r: VisionRequest): Record<string, unknown> {
   if (model.includes("llava")) return { prompt: r.prompt, image: Array.from(r.image.bytes), max_tokens: r.maxTokens };
-  return { messages: [{ role: "user", content: [{ type: "text", text: r.prompt }, { type: "image_url", image_url: { url: r.image.dataUrl } }] }], max_tokens: r.maxTokens };
+  // A reasoning model (Gemma 4) spends max_tokens on its thinking first: live, max_tokens 50 ended with finish_reason "length",
+  // reasoning_content full and content empty. So it gets headroom on top of the answer length the caller asked for.
+  const maxTokens = model.includes("gemma") ? r.maxTokens + REASONING_HEADROOM : r.maxTokens;
+  return { messages: [{ role: "user", content: [{ type: "text", text: r.prompt }, { type: "image_url", image_url: { url: r.image.dataUrl } }] }], max_tokens: maxTokens };
 }
 
 /** The answer's text: Workers AI's `response`, llava's `description`, or an OpenAI-shaped `choices`. Anything else is empty. */

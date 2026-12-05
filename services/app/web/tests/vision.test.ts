@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { Buffer } from "node:buffer";
 import { fileStore } from "../src/file-store";
 import { createPortal, type GithubUser } from "../src/portal";
-import { answerImage, emptyShape, logSafe, sniffImage, visionCheck, type VisionCounter } from "../src/vision";
+import { answerImage, emptyShape, logSafe, REASONING_HEADROOM, sniffImage, visionCheck, visionInput, type VisionCounter } from "../src/vision";
 
 const BASE = "http://portal.test";
 const ME: GithubUser = { id: 4242, login: "octocat", name: "Octo Cat", avatar_url: "https://example.com/a.png" };
@@ -347,5 +347,16 @@ describe("vision logging", () => {
     expect(lines.length).toBe(1);
     expect(lines[0]).toContain(LLAMA);
     expect(lines[0]).not.toMatch(/[\r\n]/);
+  });
+});
+
+describe("reasoning headroom", () => {
+  const req = { prompt: "p", image: { mime: "image/png", dataUrl: "data:image/png;base64,AA==", bytes: PNG }, maxTokens: 50 };
+  it("gives gemma room to think on top of the answer length", () => {
+    expect(visionInput("@cf/google/gemma-4-26b-a4b-it", req).max_tokens).toBe(50 + REASONING_HEADROOM);
+  });
+  it("leaves llama and llava at the caller's max_tokens", () => {
+    expect(visionInput(LLAMA, req).max_tokens).toBe(50);
+    expect(visionInput(LLAVA, req).max_tokens).toBe(50);
   });
 });
