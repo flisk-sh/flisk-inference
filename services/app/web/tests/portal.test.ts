@@ -362,7 +362,7 @@ describe("pages for people", () => {
   });
 });
 
-describe("beta limits", () => {
+describe("free tier limits", () => {
   it("stops model calls at the shared daily limit across all keys", async () => {
     const p = make({ dailyLimit: 2 });
     const cookie = await login(p);
@@ -373,6 +373,16 @@ describe("beta limits", () => {
     expect(over.status).toBe(429);
     expect(((await over.json()) as { error: { message: string } }).error.message).toContain("daily limit");
     expect(upstreamCalls).toHaveLength(2);
+  });
+  it("calls the limit the free tier's, not a beta's", async () => {
+    const p = make({ dailyLimit: 1 });
+    const { key } = await newKey(p, await login(p));
+    expect((await p.fetch(chat(key))).status).toBe(200);
+    const over = await p.fetch(chat(key));
+    expect(over.status).toBe(429);
+    const message = ((await over.json()) as { error: { message: string } }).error.message;
+    expect(message).toContain("the free tier's shared daily limit");
+    expect(message.toLowerCase()).not.toContain("beta");
   });
   it("runs on the overflow upstream past the daily limit or the neuron budget, up to its own cap", async () => {
     const spilled: string[] = [];
