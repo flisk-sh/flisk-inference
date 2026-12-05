@@ -113,13 +113,21 @@ export function visionText(res: unknown): string {
 
 export interface VisionAnswer { model: string; text: string; usage: { prompt_tokens: number; completion_tokens: number } }
 
+/** What an empty answer looked like, for the log: field names, finish reason and token counts only, never any text. */
+export function emptyShape(res: unknown): string {
+  if (res === null || typeof res !== "object") return `result is ${res === null ? "null" : typeof res}`;
+  const r = res as { choices?: Array<{ finish_reason?: unknown; message?: Record<string, unknown> }>; usage?: unknown };
+  const c = r.choices?.[0];
+  return `keys=[${Object.keys(r).join(",")}] message_keys=[${Object.keys(c?.message ?? {}).join(",")}] finish_reason=${String(c?.finish_reason)} usage=${JSON.stringify(r.usage ?? null)}`.slice(0, 400);
+}
+
 /** Runs the models in order. The first non-empty answer wins; if every model throws or answers nothing, returns null (never a made-up answer). */
 export async function answerImage(ai: AiBinding, models: string[], r: VisionRequest): Promise<VisionAnswer | null> {
   for (const model of models) {
     try {
       const res = (await ai.run(model, visionInput(model, r))) as { usage?: { prompt_tokens?: number; completion_tokens?: number } } | null;
       const text = visionText(res);
-      if (!text) console.error(`vision: ${model} answered with no text`);
+      if (!text) console.error(`vision: ${model} answered with no text; ${emptyShape(res)}`);
       if (text) return { model, text, usage: { prompt_tokens: res?.usage?.prompt_tokens ?? 0, completion_tokens: res?.usage?.completion_tokens ?? 0 } };
     } catch (e) {
       // The next model answers instead. Log which model failed and why (never the image or the prompt), so a 503 is not a mystery.
