@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { Buffer } from "node:buffer";
 import { fileStore } from "../src/file-store";
 import { createPortal, type GithubUser } from "../src/portal";
-import { sniffImage, visionCheck, type VisionCounter } from "../src/vision";
+import { answerImage, emptyShape, logSafe, sniffImage, visionCheck, type VisionCounter } from "../src/vision";
 
 const BASE = "http://portal.test";
 const ME: GithubUser = { id: 4242, login: "octocat", name: "Octo Cat", avatar_url: "https://example.com/a.png" };
@@ -318,5 +318,34 @@ describe("plain chat is unchanged", () => {
     const res = await portal.fetch(ask(key, visionBody(url("image/png", PNG))));
     expect(res.status).toBe(400);
     expect(chatHits).toBe(0);
+  });
+});
+
+describe("vision logging", () => {
+  it("logSafe removes CR and LF and caps the length", () => {
+    expect(logSafe("a\r\nb\nc")).toBe("a b c");
+    expect(logSafe("x".repeat(900)).length).toBe(500);
+  });
+
+  it("emptyShape names fields, finish reason and usage, never any text", () => {
+    const shape = emptyShape({ choices: [{ finish_reason: "length", message: { content: null, reasoning_content: "secret thoughts" } }], usage: { completion_tokens: 50 } });
+    expect(shape).toContain("message_keys=[content,reasoning_content]");
+    expect(shape).toContain("finish_reason=length");
+    expect(shape).not.toContain("secret thoughts");
+    expect(emptyShape(null)).toBe("result is null");
+  });
+
+  it("answerImage logs one line per failing model, with no line breaks from the error", async () => {
+    const lines: string[] = [];
+    const orig = console.error;
+    console.error = (m: unknown) => { lines.push(String(m)); };
+    try {
+      const ai = { run: async () => { throw new Error("5016: agree\nforged: line"); } };
+      const out = await answerImage(ai as never, [LLAMA], { prompt: "p", image: { mime: "image/png", dataUrl: "data:image/png;base64,AA==", bytes: PNG }, maxTokens: 10 });
+      expect(out).toBeNull();
+    } finally { console.error = orig; }
+    expect(lines.length).toBe(1);
+    expect(lines[0]).toContain(LLAMA);
+    expect(lines[0]).not.toMatch(/[\r\n]/);
   });
 });

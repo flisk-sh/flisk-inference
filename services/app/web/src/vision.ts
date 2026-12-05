@@ -113,6 +113,11 @@ export function visionText(res: unknown): string {
 
 export interface VisionAnswer { model: string; text: string; usage: { prompt_tokens: number; completion_tokens: number } }
 
+/** A log line with no CR or LF (an outside error message could otherwise forge extra log lines), cut to 500 characters. */
+export function logSafe(line: string): string {
+  return line.replace(/[\r\n]+/g, " ").slice(0, 500);
+}
+
 /** What an empty answer looked like, for the log: field names, finish reason and token counts only, never any text. */
 export function emptyShape(res: unknown): string {
   if (res === null || typeof res !== "object") return `result is ${res === null ? "null" : typeof res}`;
@@ -127,11 +132,11 @@ export async function answerImage(ai: AiBinding, models: string[], r: VisionRequ
     try {
       const res = (await ai.run(model, visionInput(model, r))) as { usage?: { prompt_tokens?: number; completion_tokens?: number } } | null;
       const text = visionText(res);
-      if (!text) console.error(`vision: ${model} answered with no text; ${emptyShape(res)}`);
+      if (!text) console.error(logSafe(`vision: ${model} answered with no text; ${emptyShape(res)}`));
       if (text) return { model, text, usage: { prompt_tokens: res?.usage?.prompt_tokens ?? 0, completion_tokens: res?.usage?.completion_tokens ?? 0 } };
     } catch (e) {
       // The next model answers instead. Log which model failed and why (never the image or the prompt), so a 503 is not a mystery.
-      console.error(`vision: ${model} failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 500));
+      console.error(logSafe(`vision: ${model} failed: ${e instanceof Error ? e.message : String(e)}`));
     }
   }
   return null;
