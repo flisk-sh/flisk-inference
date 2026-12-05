@@ -11,6 +11,22 @@ Built on [flisk-template-portal](https://github.com/flisk-sh/flisk-template-port
 - **API:** `POST /v1/chat/completions` and `GET /v1/models`, one model, 30 requests a minute per key (best-effort: counted in each Worker instance's memory, so the real limit can be higher when requests reach several instances), 1,024 output tokens, no streaming.
 - **Safe by default:** GitHub sign-in limited to an allowlist, signed cookies, cross-origin writes refused, rate limits, a body size cap. 25 tests.
 
+## Structured choices: `POST /v1/choices`
+
+For chat.flisk.si. The caller sends a short text (the **state**) and questions, each with instructions and criteria. The model picks one criteria key per question, with a confidence. Same Bearer key as `/v1/chat/completions`. The state is data, never instructions: it sits in its own block and the model is told to ignore instructions inside it.
+
+```json
+{"state": "draw a cat in a hat",
+ "questions": {"image_or_not": {"instructions": "Is the user asking for a picture?", "criteria": {"image": "asks for a picture", "text": "asks for words only"}}},
+ "model": "flisk-choices"}
+```
+
+- **Limits:** state 1 to 1,000 characters; `questions` at most 3,000 characters of JSON; `model` optional and only `flisk-choices`; the model answers in at most 600 tokens and within 3 seconds.
+- **200:** `{"answers": {"image_or_not": {"choice": "image", "confidence": 0.93}}}`. A question is left out when the model did not answer it, its choice is not a criteria key, or its confidence is not a number from 0 to 1.
+- **Errors:** `{"error": {"code": ..., "message": ...}}`. `400 invalid_request` (bad body or over a limit), `401 unauthorized`, `429 budget_exhausted` (the day's choices cap is used up; resets 00:00 UTC), `429 rate_limited`, `502 unparseable` (the model answered without JSON), `502 upstream_error`, `504 timeout` (no answer in 3 seconds; the call is aborted).
+- **Config** (`services/app/web/wrangler.toml`): `CHOICES_BASE_MODEL` (default `@cf/meta/llama-3.2-3b-instruct`, not yet confirmed in the Workers AI catalog) and `CHOICES_DAILY_LIMIT` (default 100 calls a day, all keys). It has its own budget: its calls do not count in the chat totals or neurons, and chat does not use its cap. Its calls still draw on the account's free neuron allowance. Apply migration `0004_choice_days.sql` before deploying.
+- Tests use a mocked model: they prove the plumbing, not that a real model answers well (`tests/choices.test.ts`).
+
 ## Examples
 
 - **[`examples/ci/suggest-fixes.sh`](examples/ci/suggest-fixes.sh):** runs `flisk config verify --json` and, for each rejected `service.json`, asks the model for the smallest fix and writes it next to the file as `service.json.suggested` with a diff. Needs `FLISK_INFERENCE_KEY`, `curl` and `jq`. Post the suggestion for review; do not merge it unread.

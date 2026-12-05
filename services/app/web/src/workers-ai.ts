@@ -10,7 +10,7 @@ export function modelFailure(e: unknown): Response {
 }
 
 export interface ChatMessage { role: string; content: string }
-export interface AiBinding { run(model: string, input: Record<string, unknown>): Promise<unknown> }
+export interface AiBinding { run(model: string, input: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<unknown> }
 
 /** The SYSTEM prompt and MESSAGE examples of an Ollama Modelfile, as chat messages. */
 export function parseModelfile(text: string): ChatMessage[] {

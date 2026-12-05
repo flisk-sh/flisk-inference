@@ -11,6 +11,7 @@ import { anthropicError, messageAsEvents, type agentUpstream } from "./anthropic
 import { COGITO_HEADERS, cogitoFrames, cogitoLevel, wantsCogito } from "./cogito";
 import type { ChatMessage } from "./workers-ai";
 import { zhPage } from "./zh";
+import { answerChoices, choiceError, parseChoicesRequest, type ChoicesConfig } from "./choices";
 
 export interface GithubUser { id: number | string; login: string; name?: string | null; avatar_url?: string }
 export interface PortalOptions {
@@ -41,6 +42,8 @@ export interface PortalOptions {
   maxBody?: number;                   // bytes
   // POST /v1/messages (Anthropic format, e.g. Claude Code): one vision + tool model, its own daily request limit and body size (screenshots).
   agent?: { run: ReturnType<typeof agentUpstream>; dailyLimit: number; maxBody: number };
+  // POST /v1/choices (choices.ts): one Workers AI model with its own daily call budget (`dailyLimit`), apart from the chat totals and neurons.
+  choices?: ChoicesConfig;
   ratePerMinute?: number;             // per API key
   maxActiveKeys?: number;             // per user
   allowedLogins?: string[];           // only these GitHub logins may sign in (case-insensitive); empty or missing: anyone
@@ -50,9 +53,9 @@ export interface PortalOptions {
 export interface User { id: string; login: string; name: string; avatar: string; created: string }
 interface Day { requests: number; input: number; output: number }
 export interface Key { daily?: Record<string, Day>; id: string; userId: string; name: string; hash: string; prefix: string; last4: string; created: string; lastUsed: string | null; requests: number; input: number; output: number; revoked: boolean }
-export interface Db { users: Record<string, User>; keys: Key[]; total?: Record<string, number>; neurons?: Record<string, number> }
+export interface Db { users: Record<string, User>; keys: Key[]; total?: Record<string, number>; neurons?: Record<string, number>; choices?: Record<string, number> }
 // What one successful model call adds. `neurons` is the Workers AI cost of the call (0 when there is no neuron budget).
-export interface Use { input: number; output: number; neurons: number; own?: boolean } // own: ran on the person's own provider account, so it does not count against the shared daily totals
+export interface Use { input: number; output: number; neurons: number; own?: boolean; choice?: boolean } // own: ran on the person's own provider account, so it does not count against the shared daily totals. choice: a /v1/choices call, counted only in the choices budget
 export interface ProviderRow { userId: string; provider: string; model: string; sealed: string; last4: string; updated: string }
 // Every write changes one thing and never replaces the whole state, so two requests that overlap cannot undo each other:
 // a revoke is `UPDATE keys SET revoked = 1`, and usage is added to (`n = n + ?`), never read, changed and written back.
@@ -66,6 +69,7 @@ export interface Store {
   putProvider(row: ProviderRow): Promise<void>;
   deleteProvider(userId: string): Promise<void>;
   recordUse(keyId: string, day: string, use: Use): Promise<void>; // adds one request and the tokens to the key, its day and the day's totals
+  choicesToday(day: string): Promise<number>;                 // /v1/choices calls on that UTC day, all keys
 }
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -349,7 +353,7 @@ export function createPortal(opts: PortalOptions) {
       const db = await opts.store.load();
       const m = /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "") ?? (opts.agent ? /^(.+)$/.exec(req.headers.get("x-api-key") ?? "") : null);
       const key = m ? db.keys.find((k) => !k.revoked && k.hash === sha(m[1])) : undefined;
-      if (!key) return json(401, { error: { message: "invalid or missing API key", type: "invalid_request_error" } });
+      if (!key) return json(401, { error: { code: "unauthorized", message: "invalid or missing API key", type: "invalid_request_error" } });
       if (req.method !== "GET" && req.method !== "POST") return json(405, { error: { message: "method not allowed" } });
       if (opts.agent && req.method === "POST" && (path === "/v1/messages" || path === "/v1/messages/count_tokens")) {
         const parsed = await readJson(req, opts.agent.maxBody);
@@ -371,9 +375,22 @@ export function createPortal(opts: PortalOptions) {
         return json(200, { object: "list", data: opts.allowedModels.map((id) => ({ id, object: "model", owned_by: opts.name ?? "portal" })) });
       const now = Date.now();
       const recent = (rate.get(key.id) ?? []).filter((t) => now - t < 60_000);
-      if (recent.length >= ratePerMinute) return json(429, { error: { message: `rate limit: ${ratePerMinute} requests per minute` } });
+      if (recent.length >= ratePerMinute) return json(429, { error: { code: "rate_limited", message: `rate limit: ${ratePerMinute} requests per minute` } });
       rate.set(key.id, [...recent, now]);
       const today = new Date().toISOString().slice(0, 10);
+      // POST /v1/choices: one Workers AI model under its own daily call budget. Its calls count only there (see recordUse).
+      if (opts.choices && req.method === "POST" && path === "/v1/choices") {
+        const text = await req.text();
+        if (text.length > maxBody) return choiceError(400, "invalid_request", "the body is too large");
+        let body: unknown;
+        try { body = text ? JSON.parse(text) : undefined; } catch { return choiceError(400, "invalid_request", "the body must be JSON"); }
+        const parsed = parseChoicesRequest(body);
+        if (!parsed.ok) return choiceError(400, "invalid_request", parsed.message);
+        if ((await opts.store.choicesToday(today)) >= opts.choices.dailyLimit) return choiceError(429, "budget_exhausted", `the choices daily limit of ${opts.choices.dailyLimit} calls is used up; it resets at 00:00 UTC`);
+        const out = await answerChoices(opts.choices, parsed.value);
+        if (out.used) await opts.store.recordUse(key.id, today, { input: out.used.input, output: out.used.output, neurons: 0, choice: true });
+        return out.res;
+      }
       // A person who saved their own provider runs on that account: it is theirs to pay for, so the shared daily limit and the
       // Workers AI budget do not apply, and the call is not counted in them.
       const saved = opts.ownProviders && req.method === "POST" ? await opts.store.getProvider(key.userId) : null;
