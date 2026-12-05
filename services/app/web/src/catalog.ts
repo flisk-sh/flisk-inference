@@ -11,6 +11,8 @@ export interface CatalogModel {
 
 export const CATALOG: CatalogModel[] = [
   { id: "flisk-wolf-chat", name: "Flisk Wolf", provider: "flisk", providerName: "Flisk", description: "Free model for everyday tasks and small websites", price: "free", free: true, key: "", model: "flisk-wolf-chat", tags: ["code", "fast"] },
+  // The fallback chat model (FALLBACK_MODEL in wrangler.toml): a small free model with its own daily allowance per key.
+  { id: "flisk-wolf-chat-lite", name: "Flisk Wolf Lite", provider: "flisk", providerName: "Flisk", description: "Small, quick free model for short questions, on its own daily allowance", price: "free", free: true, key: "", model: "flisk-wolf-chat-lite", tags: ["fast"] },
   { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", provider: "anthropic", providerName: "Anthropic", description: "Fast, strong model for websites, code and everyday work", price: "$$", free: false, key: "anthropic", model: "claude-sonnet-5-5", tags: ["code", "reasoning"] },
   { id: "claude-opus-5-5", name: "Claude Opus 5.5", provider: "anthropic", providerName: "Anthropic", description: "Anthropic's most capable model for long, demanding tasks", price: "$$$", free: false, key: "anthropic", model: "claude-opus-5-5", tags: ["code", "reasoning"] },
   { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", provider: "anthropic", providerName: "Anthropic", description: "Quick and low-cost for short tasks", price: "$", free: false, key: "anthropic", model: "claude-haiku-5-5", tags: ["fast"] },

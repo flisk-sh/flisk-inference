@@ -21,6 +21,14 @@ CHAT_BASE_MODEL = "@cf/qwen/qwen3.8-27b"
 # Flisk Wolf Large: Inkling 2 Small (Thinking Machines, 594B MoE) on Workers AI. Needs the Workers Paid plan; remove LARGE_BASE_MODEL to turn it off.
 LARGE_MODEL = "flisk-wolf-large"
 LARGE_BASE_MODEL = "@cf/thinkingmachines/inkling-2-small"
+# Fallback chat model (src/fallback.ts), a small Workers AI model for chat (INFERENCE_FALLBACK_MODEL in chat). Its own allowance, apart from
+# Wolf's in both directions: its own requests a day per key (FALLBACK_DAILY_LIMIT, default 300), its own neuron budget for all keys
+# (FALLBACK_DAILY_NEURONS, default 2000, a placeholder: see README), and its own per-minute limit. Remove FALLBACK_BASE_MODEL to turn it off.
+# The base model has no price in RATES, so it is counted at the dearest rate.
+FALLBACK_MODEL = "flisk-wolf-chat-lite"
+FALLBACK_BASE_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct"
+FALLBACK_DAILY_LIMIT = "300"
+FALLBACK_DAILY_NEURONS = "2000"
 # Anthropic Messages API (POST /v1/messages, ANTHROPIC_BASE_URL=https://inference.flisk.si for Claude Code): a Workers AI model that reads
 # images and calls tools, whatever model name the caller sends. Its own limit per key a day; not part of the shared totals below.
 # Remove AGENT_BASE_MODEL to turn it off.
