@@ -8,6 +8,7 @@ import { meterStream, SSE_HEADERS, wholeAsChunks } from "./sse";
 import { open, PROVIDERS, seal } from "./providers";
 import { pickerHtml, PICKER_JS } from "./picker";
 import { anthropicError, messageAsEvents, type agentUpstream } from "./anthropic";
+import { imageDraw, imageError, type ImagesOptions } from "./images";
 import { COGITO_HEADERS, cogitoFrames, cogitoLevel, wantsCogito } from "./cogito";
 import type { ChatMessage } from "./workers-ai";
 import { zhPage } from "./zh";
@@ -41,6 +42,8 @@ export interface PortalOptions {
   maxBody?: number;                   // bytes
   // POST /v1/messages (Anthropic format, e.g. Claude Code): one vision + tool model, its own daily request limit and body size (screenshots).
   agent?: { run: ReturnType<typeof agentUpstream>; dailyLimit: number; maxBody: number };
+  // POST /v1/images/generate (images.ts): its own per-login and per-day caps, separate from the chat totals. Missing: 404.
+  images?: ImagesOptions;
   ratePerMinute?: number;             // per API key
   maxActiveKeys?: number;             // per user
   allowedLogins?: string[];           // only these GitHub logins may sign in (case-insensitive); empty or missing: anyone
@@ -349,6 +352,10 @@ export function createPortal(opts: PortalOptions) {
       const db = await opts.store.load();
       const m = /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "") ?? (opts.agent ? /^(.+)$/.exec(req.headers.get("x-api-key") ?? "") : null);
       const key = m ? db.keys.find((k) => !k.revoked && k.hash === sha(m[1])) : undefined;
+      if (path === "/v1/images/generate") {
+        if (!key) return imageError(401, "invalid_api_key", "invalid or missing API key");
+        return opts.images ? imageDraw(req, opts.images) : json(404, { error: { message: "not found" } });
+      }
       if (!key) return json(401, { error: { message: "invalid or missing API key", type: "invalid_request_error" } });
       if (req.method !== "GET" && req.method !== "POST") return json(405, { error: { message: "method not allowed" } });
       if (opts.agent && req.method === "POST" && (path === "/v1/messages" || path === "/v1/messages/count_tokens")) {

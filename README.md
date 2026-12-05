@@ -9,7 +9,18 @@ Built on [flisk-template-portal](https://github.com/flisk-sh/flisk-template-port
 - **Landing page** with live model status, code samples (curl, Python, Node) and an honest results table.
 - **Console:** overview with a 30-day chart, API keys (shown once, stored as hashes), per-key usage, docs.
 - **API:** `POST /v1/chat/completions` and `GET /v1/models`, one model, 30 requests a minute per key (best-effort: counted in each Worker instance's memory, so the real limit can be higher when requests reach several instances), 1,024 output tokens, no streaming.
+- **Images:** `POST /v1/images/generate` (FLUX.1 schnell), with its own daily caps: see [Image generation](#image-generation).
 - **Safe by default:** GitHub sign-in limited to an allowlist, signed cookies, cross-origin writes refused, rate limits, a body size cap. 25 tests.
+
+## Image generation
+
+`POST /v1/images/generate` draws one image with FLUX.1 schnell (Workers AI, `IMAGE_BASE_MODEL`). Bearer API key, like chat. Code: `services/app/web/src/images.ts`.
+
+- **Request:** JSON `{"prompt": "...", "steps": 4, "login": "alice"}`. `prompt` is required, 1 to 2000 characters after trimming. `steps` defaults to 4 and is clamped to 1 to 8. `login` (or the header `x-flisk-login`) is required: 1 to 64 letters, digits, `_`, `.` or `-`; the body wins when both are sent. Logins are compared without case.
+- **Response:** `200` with `{"image": "<base64 JPEG>"}`. The image is checked to be a JPEG (`FF D8 FF`) of at least 1,000 characters before it is returned; anything else is `503`.
+- **Errors:** `{"error": {"code": "...", "message": "..."}}`. `400` invalid_json, invalid_prompt, invalid_login; `401` invalid_api_key; `405`; `413` body_too_large; `429` login_limit_reached or daily_limit_reached (with `retry-after`); `503` model_failed or bad_model_result; `504` timeout (the model gets 25 seconds).
+- **Caps, per UTC day, reset at 00:00 UTC:** `IMAGE_PER_LOGIN_DAILY_LIMIT` (default 6) per login and `IMAGE_DAILY_LIMIT` (default 40) for everybody. A refused request costs nothing and the model is not called. A slot is taken before the model is called, so a draw that then fails (error, timeout, bad result) still uses it. These caps are separate from the chat limits in both directions. Counters live in D1 table `image_draws` (`migrations/0004_image_draws.sql`, apply it before deploying).
+- **Not logged:** prompts are never written to logs or traces.
 
 ## Examples
 
