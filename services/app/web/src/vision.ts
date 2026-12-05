@@ -119,8 +119,12 @@ export async function answerImage(ai: AiBinding, models: string[], r: VisionRequ
     try {
       const res = (await ai.run(model, visionInput(model, r))) as { usage?: { prompt_tokens?: number; completion_tokens?: number } } | null;
       const text = visionText(res);
+      if (!text) console.error(`vision: ${model} answered with no text`);
       if (text) return { model, text, usage: { prompt_tokens: res?.usage?.prompt_tokens ?? 0, completion_tokens: res?.usage?.completion_tokens ?? 0 } };
-    } catch { /* the next model */ }
+    } catch (e) {
+      // The next model answers instead. Log which model failed and why (never the image or the prompt), so a 503 is not a mystery.
+      console.error(`vision: ${model} failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 500));
+    }
   }
   return null;
 }
