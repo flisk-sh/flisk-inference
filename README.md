@@ -16,6 +16,16 @@ Built on [flisk-template-portal](https://github.com/flisk-sh/flisk-template-port
 - **[`examples/ci/suggest-fixes.sh`](examples/ci/suggest-fixes.sh):** runs `flisk config verify --json` and, for each rejected `service.json`, asks the model for the smallest fix and writes it next to the file as `service.json.suggested` with a diff. Needs `FLISK_INFERENCE_KEY`, `curl` and `jq`. Post the suggestion for review; do not merge it unread.
 - The landing page's **See it work** section shows five real runs (write, a one-shot job, repair, asking the docs, and this CI script), each checked with `flisk config verify`.
 
+## Speech to text
+
+`POST /v1/audio/transcribe` (services/app/web/src/stt.ts): Whisper (`@cf/openai/whisper-large-v3-turbo`, set by `STT_BASE_MODEL`) on Workers AI, with the same Bearer key. `POST /v1/audio/transcriptions` is the same route under OpenAI's name and also takes multipart `file`.
+
+- **Request:** `{"audio": "<base64 audio>"}`, at most 1,400,000 base64 characters (about 1 MB of sound). Multipart: a `file` part, the same size limit.
+- **200:** `{"text": "...", "transcription_info": {"language": "en" | null}, "segments": [{"start", "end", "text", "no_speech_prob", "avg_logprob"}]}`. A field the model did not return is `null`, and `segments` is `[]` when there are none. A silent clip is a 200 with `text` `""`.
+- **Errors:** `{"error": {"code", "message"}}`. `400 invalid_request` (missing, non-string, empty or non-base64 audio, or a body that is not JSON); `401 invalid_api_key`; `413 payload_too_large` (checked before the model runs); `429 rate_limited` (30 a minute per key), `daily_limit` (all keys, `STT_DAILY_LIMIT`) or `login_daily_limit` (one GitHub account, `STT_PER_LOGIN_DAILY_LIMIT`); `502 model_error` or `model_invalid_result`; `503 model_unavailable` when Workers AI's free allowance is used up (4006).
+- **Budget:** its own counters (`stt_days`, migration 0004). It never touches the chat limits, the neuron budget or the day totals. A call that reaches the model counts, even if it fails. There is no de-duplication: identical requests each run and each count.
+- **Tests** (`services/app/web/tests/stt.test.ts`) use a mocked model and prove the plumbing only. They do not show how Whisper transcribes real speech; that needs a live check the tests do not make.
+
 ## Run it
 
 ```bash

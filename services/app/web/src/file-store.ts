@@ -26,6 +26,17 @@ export function fileStore(dataDir: string): Store {
     async getProvider(userId) { await chain; return ((read() as Db & { providers?: Record<string, ProviderRow> }).providers ?? {})[userId] ?? null; },
     putProvider: (row) => tx((db) => { ((db as Db & { providers?: Record<string, ProviderRow> }).providers ??= {})[row.userId] = row; }),
     deleteProvider: (userId) => tx((db) => { delete (db as Db & { providers?: Record<string, ProviderRow> }).providers?.[userId]; }),
+    async sttUsage(day, userId) {
+      await chain;
+      const per = read().stt?.[day] ?? {};
+      return { total: Object.values(per).reduce((a, b) => a + b, 0), mine: per[userId] ?? 0 };
+    },
+    recordStt: (userId, day) => tx((db) => {
+      const per = ((db.stt ??= {})[day] ??= {});
+      per[userId] = (per[userId] ?? 0) + 1;
+      // Keep a week of days, as for neurons.
+      for (const x of Object.keys(db.stt ?? {})) if (x < new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)) delete db.stt?.[x];
+    }),
     recordUse: (keyId, day, use) => tx((db) => {
       const k = db.keys.find((x) => x.id === keyId);
       if (k) {

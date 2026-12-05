@@ -11,6 +11,7 @@ import { anthropicError, messageAsEvents, type agentUpstream } from "./anthropic
 import { COGITO_HEADERS, cogitoFrames, cogitoLevel, wantsCogito } from "./cogito";
 import type { ChatMessage } from "./workers-ai";
 import { zhPage } from "./zh";
+import { type SttStore, sttError, STT_PATHS } from "./stt";
 
 export interface GithubUser { id: number | string; login: string; name?: string | null; avatar_url?: string }
 export interface PortalOptions {
@@ -41,6 +42,8 @@ export interface PortalOptions {
   maxBody?: number;                   // bytes
   // POST /v1/messages (Anthropic format, e.g. Claude Code): one vision + tool model, its own daily request limit and body size (screenshots).
   agent?: { run: ReturnType<typeof agentUpstream>; dailyLimit: number; maxBody: number };
+  // POST /v1/audio/transcribe (see stt.ts): speech to text with its own budget; missing: those paths are not served.
+  stt?: { handle(req: Request, who: { keyId: string; userId: string }, store: SttStore): Promise<Response> };
   ratePerMinute?: number;             // per API key
   maxActiveKeys?: number;             // per user
   allowedLogins?: string[];           // only these GitHub logins may sign in (case-insensitive); empty or missing: anyone
@@ -50,13 +53,13 @@ export interface PortalOptions {
 export interface User { id: string; login: string; name: string; avatar: string; created: string }
 interface Day { requests: number; input: number; output: number }
 export interface Key { daily?: Record<string, Day>; id: string; userId: string; name: string; hash: string; prefix: string; last4: string; created: string; lastUsed: string | null; requests: number; input: number; output: number; revoked: boolean }
-export interface Db { users: Record<string, User>; keys: Key[]; total?: Record<string, number>; neurons?: Record<string, number> }
+export interface Db { users: Record<string, User>; keys: Key[]; total?: Record<string, number>; neurons?: Record<string, number>; stt?: Record<string, Record<string, number>> }
 // What one successful model call adds. `neurons` is the Workers AI cost of the call (0 when there is no neuron budget).
 export interface Use { input: number; output: number; neurons: number; own?: boolean } // own: ran on the person's own provider account, so it does not count against the shared daily totals
 export interface ProviderRow { userId: string; provider: string; model: string; sealed: string; last4: string; updated: string }
 // Every write changes one thing and never replaces the whole state, so two requests that overlap cannot undo each other:
 // a revoke is `UPDATE keys SET revoked = 1`, and usage is added to (`n = n + ?`), never read, changed and written back.
-export interface Store {
+export interface Store extends SttStore {
   load(): Promise<Db>;
   secret(): Promise<string>;
   putUser(user: User): Promise<void>;                         // insert, or update login/name/avatar and keep `created`
@@ -349,8 +352,10 @@ export function createPortal(opts: PortalOptions) {
       const db = await opts.store.load();
       const m = /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "") ?? (opts.agent ? /^(.+)$/.exec(req.headers.get("x-api-key") ?? "") : null);
       const key = m ? db.keys.find((k) => !k.revoked && k.hash === sha(m[1])) : undefined;
-      if (!key) return json(401, { error: { message: "invalid or missing API key", type: "invalid_request_error" } });
+      const stt = opts.stt && STT_PATHS.includes(path) ? opts.stt : undefined;
+      if (!key) return stt ? sttError(401, "invalid_api_key", "invalid or missing API key") : json(401, { error: { message: "invalid or missing API key", type: "invalid_request_error" } });
       if (req.method !== "GET" && req.method !== "POST") return json(405, { error: { message: "method not allowed" } });
+      if (stt) return stt.handle(req, { keyId: key.id, userId: key.userId }, opts.store);
       if (opts.agent && req.method === "POST" && (path === "/v1/messages" || path === "/v1/messages/count_tokens")) {
         const parsed = await readJson(req, opts.agent.maxBody);
         // A rough count (about 4 characters a token, a picture about 1,500): enough for a client that wants one before it sends.

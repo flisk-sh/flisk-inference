@@ -49,6 +49,17 @@ export function d1Store(db: D1, secret: () => string): Store {
       await run("INSERT INTO provider_keys (user_id, provider, model, sealed, last4, updated) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET provider = excluded.provider, model = excluded.model, sealed = excluded.sealed, last4 = excluded.last4, updated = excluded.updated", r.userId, r.provider, r.model, r.sealed, r.last4, r.updated);
     },
     async deleteProvider(userId: string) { await run("DELETE FROM provider_keys WHERE user_id = ?", userId); },
+    async sttUsage(day, userId) {
+      const r = await db.prepare("SELECT COALESCE(SUM(requests), 0) AS total, COALESCE(SUM(CASE WHEN user_id = ? THEN requests ELSE 0 END), 0) AS mine FROM stt_days WHERE day = ?").bind(userId, day).first<{ total: number; mine: number }>();
+      return { total: Number(r?.total ?? 0), mine: Number(r?.mine ?? 0) };
+    },
+    async recordStt(userId, day) {
+      const prune = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+      await db.batch([
+        db.prepare("INSERT INTO stt_days (day, user_id, requests) VALUES (?, ?, 1) ON CONFLICT(day, user_id) DO UPDATE SET requests = requests + 1").bind(day, userId),
+        db.prepare("DELETE FROM stt_days WHERE day < ?").bind(prune),
+      ]);
+    },
     async recordUse(keyId, day, use) {
       const prune = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
       await db.batch([

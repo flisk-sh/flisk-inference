@@ -39,6 +39,15 @@ SPONSOR_URL = "https://github.com/sponsors/flisk-sh"
 # allowance is 10,000 a day, shared with gardener.flisk.si (~2,000) and the docs Ask on Helpdock (~2,800); calls fail past it.
 DAILY_NEURONS = "5500"
 
+# Speech to text: POST /v1/audio/transcribe (and OpenAI's POST /v1/audio/transcriptions), Whisper on Workers AI. Contract: README.md ("Speech to text").
+# Its own budget: it never reads or writes the chat limits, the neuron budget or the day totals. Each call also spends the account's
+# shared Workers AI allowance, so heavy transcription can make chat fail earlier (the same 4006 error, shown as a 429 in chat).
+# NEEDS A DECISION: the two limits below are placeholders, not priced. STT_DAILY_LIMIT: transcriptions a UTC day, all keys (default 200).
+# STT_PER_LOGIN_DAILY_LIMIT: per GitHub account a UTC day (default 20). A value of 0 or a non-number falls back to the default.
+STT_BASE_MODEL = "@cf/openai/whisper-large-v3-turbo"
+STT_DAILY_LIMIT = "200"
+STT_PER_LOGIN_DAILY_LIMIT = "20"
+
 # Problems go to traces.flisk.si (flisk-sh/traces). Secret TRACE_KEY is this app's key there.
 [[services]]
 binding = "TRACES"
