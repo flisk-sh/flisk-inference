@@ -1,6 +1,6 @@
 // Serves the portal's /v1 API from Cloudflare Workers AI: the Flisk rules and examples from deploy/Modelfile go in
 // front of every conversation, and the answer comes back in the OpenAI chat-completions shape.
-import { openAiChunks, SSE_HEADERS, wholeAsChunks } from "./sse";
+import { finishOf, openAiChunks, SSE_HEADERS, wholeAsChunks } from "./sse";
 /** Cloudflare's free Workers AI allowance (10,000 neurons a day, error 4006) is account-wide, so it can run out before this portal's own cap.
  *  That is a limit, not a server fault: say so in plain words with a 429 and the reset time, instead of a raw 502 that names a paid plan. */
 export function modelFailure(e: unknown): Response {
@@ -10,7 +10,7 @@ export function modelFailure(e: unknown): Response {
 }
 
 export interface ChatMessage { role: string; content: string }
-export interface AiBinding { run(model: string, input: Record<string, unknown>): Promise<unknown> }
+export interface AiBinding { run(model: string, input: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<unknown> }
 
 /** The SYSTEM prompt and MESSAGE examples of an Ollama Modelfile, as chat messages. */
 export function parseModelfile(text: string): ChatMessage[] {
@@ -59,7 +59,7 @@ export function workersAiUpstream(opts: { ai: AiBinding; model: string; publicMo
         return modelFailure(e);
       }
     }
-    let res: { response?: unknown; usage?: { prompt_tokens?: number; completion_tokens?: number }; choices?: Array<{ message?: { content?: string } }> };
+    let res: { response?: unknown; usage?: { prompt_tokens?: number; completion_tokens?: number }; choices?: Array<{ message?: { content?: string }; finish_reason?: string | null }> };
     try {
       res = (await opts.ai.run(over.model ?? opts.model, input)) as typeof res;
     } catch (e) {
@@ -72,7 +72,7 @@ export function workersAiUpstream(opts: { ai: AiBinding; model: string; publicMo
     const usage = { prompt_tokens: res.usage?.prompt_tokens ?? 0, completion_tokens: res.usage?.completion_tokens ?? 0 };
     const done = {
       id: `chatcmpl-${crypto.randomUUID()}`, object: "chat.completion", created: Math.floor(Date.now() / 1000), model: publicModel,
-      choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+      choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: finishOf(res.choices?.[0]?.finish_reason) }],
       usage: { ...usage, total_tokens: usage.prompt_tokens + usage.completion_tokens },
     };
     return body.stream ? new Response(wholeAsChunks(done), { headers: SSE_HEADERS }) : Response.json(done);

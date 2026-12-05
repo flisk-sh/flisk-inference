@@ -137,3 +137,49 @@ describe("workersAiUpstream streaming", () => {
     expect(text).not.toContain("think");
   });
 });
+
+describe("flisk-wolf-chat-lite on mistral-small-3.1 (the fallback model)", () => {
+  const BASE = "@cf/mistralai/mistral-small-3.1-24b-instruct";
+  const LITE = "flisk-wolf-chat-lite";
+  const sseOf = (events: object[]) => new ReadableStream<Uint8Array>({
+    start(c) {
+      const e = new TextEncoder();
+      for (const ev of events) c.enqueue(e.encode(`data: ${JSON.stringify(ev)}\n\n`));
+      c.enqueue(e.encode("data: [DONE]\n\n"));
+      c.close();
+    },
+  });
+  const finishes = (text: string) => text.split("\n\n").filter((l) => l.startsWith("data: ") && !l.includes("[DONE]")).map((l) => (JSON.parse(l.slice(6)) as { choices?: Array<{ finish_reason?: string | null }> }).choices?.[0]?.finish_reason).filter(Boolean);
+  const lite = (run: (model: string, input: Record<string, unknown>) => Promise<unknown>) => workersAiUpstream({ ai: { run }, model: BASE, publicModel: LITE, prelude: [], maxTokens: 1024 });
+  const ask = { messages: [{ role: "user", content: "hi" }] };
+
+  it("takes max_tokens 1024, temperature 0 and reasoning_effort low, and never answers 400", async () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const up = lite(async (_m, input) => { seen.push(input); return { response: "hi", usage: { prompt_tokens: 4, completion_tokens: 1 } }; });
+    const res = await up("/v1/chat/completions", post({ model: LITE, max_tokens: 99999, temperature: 0, reasoning_effort: "low", ...ask }));
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { model: string }).model).toBe(LITE);
+    expect(seen[0]).toMatchObject({ max_tokens: 1024, temperature: 0 });
+    expect(seen[0]).not.toHaveProperty("reasoning_effort");
+  });
+  it("streams the answer and ends with data: [DONE]", async () => {
+    const up = lite(async () => sseOf([{ response: "Hel" }, { response: "lo", usage: { prompt_tokens: 3, completion_tokens: 2 } }]));
+    const res = await up("/v1/chat/completions", post({ model: LITE, stream: true, reasoning_effort: "low", ...ask }));
+    const text = await res.text();
+    expect(res.headers.get("content-type")).toContain("text/event-stream");
+    expect(text).toContain('"content":"Hel"');
+    expect(text.trim().endsWith("data: [DONE]")).toBe(true);
+    expect(finishes(text)).toEqual(["stop"]);
+  });
+  it("reports finish_reason length when the upstream says the answer was cut by max_tokens, in a stream and whole", async () => {
+    const usage = { prompt_tokens: 3, completion_tokens: 1024 };
+    const streamed = lite(async () => sseOf([{ response: "The sea is" }, { response: "", choices: [{ finish_reason: "length" }], usage }]));
+    expect(finishes(await (await streamed("/v1/chat/completions", post({ model: LITE, stream: true, ...ask }))).text())).toEqual(["length"]);
+    const whole = lite(async () => ({ response: "The sea is", choices: [{ finish_reason: "length" }], usage }));
+    const json = (await (await whole("/v1/chat/completions", post({ model: LITE, ...ask }))).json()) as { choices: Array<{ finish_reason: string }> };
+    expect(json.choices[0].finish_reason).toBe("length");
+    // Without the upstream saying so, the answer is a stop, as before.
+    const plain = lite(async () => ({ response: "done", usage }));
+    expect(((await (await plain("/v1/chat/completions", post({ model: LITE, ...ask }))).json()) as { choices: Array<{ finish_reason: string }> }).choices[0].finish_reason).toBe("stop");
+  });
+});

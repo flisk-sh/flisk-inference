@@ -105,7 +105,7 @@ describe("accepted images", () => {
     const key = await newKey(portal);
     const res = await portal.fetch(ask(key, visionBody(url(mime, bytes))));
     expect(res.status).toBe(200);
-    const json = (await res.json()) as { object: string; model: string; choices: Array<{ message: { role: string; content: string }; finish_reason: string }>; usage: { total_tokens: number } };
+    const json = (await res.json()) as { object: string; model: string; choices: Array<{ index: number; message: { role: string; content: string }; finish_reason: string }>; usage: { total_tokens: number } };
     expect(json.object).toBe("chat.completion");
     expect(json.model).toBe(LLAMA);
     expect(json.choices[0]).toEqual({ index: 0, message: { role: "assistant", content: "a small red square" }, finish_reason: "stop" });
