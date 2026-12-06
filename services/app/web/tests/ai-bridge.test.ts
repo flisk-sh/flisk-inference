@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AI_LOGINS, BRIDGE_URL } from "../src/ai-logins";
 // @ts-expect-error plain JavaScript: the bridge runs on a person's computer with no build
-import { createBridge, loadToken, ORIGIN, PORT } from "../../../../bridge/core.mjs";
+import { allowedOriginsFrom, createBridge, loadToken, ORIGIN, PORT, tokenFile } from "../../../../bridge/core.mjs";
 // @ts-expect-error plain JavaScript
 import { ADAPTERS } from "../../../../bridge/adapters.mjs";
 
@@ -135,4 +135,47 @@ test("the token is kept in a file only you can read, and --rotate replaces it", 
   expect(statSync(join(dir, "token")).mode & 0o777).toBe(0o600);
   expect(loadToken(dir, true)).not.toBe(token);
   expect(readFileSync(join(dir, "token"), "utf8")).not.toBe(token);
+});
+
+test("a local server is answered only at an origin that was named, and only with the token", async () => {
+  const mine = "http://127.0.0.1:3000";
+  const closed = await start();
+  expect((await call(closed, "/health", { headers: { origin: mine } })).status).toBe(403); // default: inference only
+  const port = await start({ allowOrigins: [mine, "http://localhost:4000"] });
+  for (const origin of [ORIGIN, mine, "http://localhost:4000"]) {
+    const r = await call(port, "/health", { headers: { origin } });
+    expect([r.status, r.headers["access-control-allow-origin"]]).toEqual([200, origin]);
+  }
+  for (const origin of ["http://127.0.0.1:3001", "http://localhost:3000", "https://127.0.0.1:3000", "*", "null", "http://evil.example:3000", undefined]) expect((await call(port, "/health", { headers: { origin } })).status).toBe(403);
+  expect((await call(port, "/health", { headers: { origin: mine, authorization: undefined } })).status).toBe(401);
+  expect((await call(port, "/health", { headers: { origin: mine, host: `localhost:${port}` } })).status).toBe(403); // Host stays exact
+  expect((await ask(port, "hi", {}).then(() => call(port, "/v1/chat", { method: "OPTIONS", headers: { origin: mine, authorization: undefined } }))).headers["access-control-allow-origin"]).toBe(mine);
+});
+
+test("--allow-origin takes loopback http origins with a port and nothing else", () => {
+  expect(allowedOriginsFrom(["--rotate", "--allow-origin", "http://127.0.0.1:3000", "--allow-origin=http://localhost:4000", "--allow-origin", "http://127.0.0.1:3000"])).toEqual(["http://127.0.0.1:3000", "http://localhost:4000"]);
+  expect(allowedOriginsFrom([])).toEqual([]);
+  for (const bad of ["*", "http://*", "https://127.0.0.1:3000", "https://localhost:3000", "http://127.0.0.1", "http://localhost", "http://0.0.0.0:3000", "http://[::1]:3000", "http://127.0.0.2:3000", "http://example.com:3000", "http://127.0.0.1.evil.com:3000", "http://localhost.evil.com:3000", "http://127.0.0.1:3000/", "http://127.0.0.1:3000/x", "http://user@127.0.0.1:3000", "http://127.0.0.1:0", "http://127.0.0.1:65536", "http://127.0.0.1:03000", `http://127.0.0.1:${PORT}`, ""]) {
+    expect(() => allowedOriginsFrom(["--allow-origin", bad])).toThrow();
+    expect(() => createBridge({ token: TOKEN, allowOrigins: [bad] })).toThrow();
+  }
+  expect(() => allowedOriginsFrom(["--allow-origin"])).toThrow();
+});
+
+test("the token file is where the bridge says it is", () => {
+  const dir = join(mkdtempSync(join(tmpdir(), "bridge-test-")), "state");
+  const token = loadToken(dir);
+  expect(tokenFile(dir)).toBe(join(dir, "token"));
+  expect(readFileSync(tokenFile(dir), "utf8").trim()).toBe(token);
+});
+
+test("a chat sent from an allowed local origin is answered and counts against the same limits", async () => {
+  const mine = "http://127.0.0.1:3000";
+  const port = await start({ allowOrigins: [mine] });
+  const body = JSON.stringify({ login: "claude", model: "haiku", messages: [{ role: "user", content: "hi" }] });
+  const r = await call(port, "/v1/chat", { method: "POST", headers: { "content-type": "application/json", origin: mine }, body });
+  expect([r.status, r.headers["access-control-allow-origin"]]).toEqual([200, mine]);
+  const refused = await call(port, "/v1/chat", { method: "POST", headers: { "content-type": "application/json", origin: "http://127.0.0.1:3001" }, body });
+  expect(refused.status).toBe(403);
+  expect(refused.headers["access-control-allow-origin"]).toBeUndefined();
 });

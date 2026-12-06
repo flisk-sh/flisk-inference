@@ -16,7 +16,7 @@ const KEEP = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LANG', 'LC_
 
 /** The secret a browser needs, kept in `dir` so it is paired once. `rotate` makes a new one and disconnects every browser. */
 export function loadToken(dir, rotate = false) {
-  const file = join(dir, 'token');
+  const file = tokenFile(dir);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   if (!rotate) {
     try {
@@ -28,6 +28,26 @@ export function loadToken(dir, rotate = false) {
   rmSync(file, { force: true });
   writeFileSync(file, token, { mode: 0o600, flag: 'wx' });
   return token;
+}
+
+/** Where the secret is kept, so a local program run by the same person can read it (the file is 0600). */
+export const tokenFile = (dir) => join(dir, 'token');
+
+/** One extra origin a local server may use: http, 127.0.0.1 or localhost, an explicit port. Never https, a wildcard, a path or another host. */
+export function parseAllowedOrigin(value) {
+  const m = /^http:\/\/(127\.0\.0\.1|localhost):([1-9]\d{0,4})$/.exec(String(value));
+  if (!m || Number(m[2]) > 65535 || Number(m[2]) === PORT) throw new Error(`--allow-origin must look like http://127.0.0.1:PORT or http://localhost:PORT (got "${String(value).slice(0, 80)}")`);
+  return value;
+}
+
+/** Every `--allow-origin <origin>` in `argv` (repeatable; `--allow-origin=<origin>` works too). Throws on anything else. */
+export function allowedOriginsFrom(argv) {
+  const list = [];
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--allow-origin') list.push(parseAllowedOrigin(argv[++i] ?? ''));
+    else if (argv[i].startsWith('--allow-origin=')) list.push(parseAllowedOrigin(argv[i].slice(15)));
+  }
+  return [...new Set(list)];
 }
 
 const hash = (s) => createHash('sha256').update(s).digest();
@@ -52,7 +72,8 @@ async function readJson(req) {
   try { return JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { return null; }
 }
 
-export function createBridge({ token, origin = ORIGIN, adapters = ADAPTERS, timeoutMs = 120_000, perHour = 120, now = Date.now }) {
+export function createBridge({ token, origin = ORIGIN, allowOrigins = [], adapters = ADAPTERS, timeoutMs = 120_000, perHour = 120, now = Date.now }) {
+  const allowed = new Set([origin, ...allowOrigins.map(parseAllowedOrigin)]); // inference's page, plus only what the person named
   const want = hash(`Bearer ${token}`);
   let busy = false, asked = [];
 
@@ -61,9 +82,11 @@ export function createBridge({ token, origin = ORIGIN, adapters = ADAPTERS, time
       if (res.headersSent || res.destroyed) return;
       res.writeHead(status, { 'content-type': 'application/json', connection: 'close' }).end(JSON.stringify(body));
     };
-    // Host: stops a hostile site whose name was pointed at 127.0.0.1. Origin: only inference's page, never another site.
-    if (req.headers.host !== `127.0.0.1:${req.socket.localPort}` || req.headers.origin !== origin) return reply(403, { error: 'forbidden' });
-    res.setHeader('access-control-allow-origin', origin);
+    // Host: stops a hostile site whose name was pointed at 127.0.0.1. Origin: inference's page or an origin the person allowed, never another site.
+    // A local server must send its own allowed origin too: a missing Origin is refused, so the rule is the same for everyone. The token is still checked after this.
+    const from = req.headers.origin;
+    if (req.headers.host !== `127.0.0.1:${req.socket.localPort}` || typeof from !== 'string' || !allowed.has(from)) return reply(403, { error: 'forbidden' });
+    res.setHeader('access-control-allow-origin', from);
     res.setHeader('vary', 'origin');
     res.setHeader('cache-control', 'no-store');
     if (req.method === 'OPTIONS') {
