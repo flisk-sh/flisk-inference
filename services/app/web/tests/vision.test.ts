@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { Buffer } from "node:buffer";
 import { fileStore } from "../src/file-store";
 import { createPortal, type GithubUser } from "../src/portal";
-import { answerImage, emptyShape, logSafe, REASONING_HEADROOM, sniffImage, visionCheck, visionInput, type VisionCounter } from "../src/vision";
+import { answerImage, emptyShape, sanitizeLog, REASONING_HEADROOM, sniffImage, visionCheck, visionInput, type VisionCounter } from "../src/vision";
 
 const BASE = "http://portal.test";
 const ME: GithubUser = { id: 4242, login: "octocat", name: "Octo Cat", avatar_url: "https://example.com/a.png" };
@@ -322,9 +322,9 @@ describe("plain chat is unchanged", () => {
 });
 
 describe("vision logging", () => {
-  it("logSafe removes CR and LF and caps the length", () => {
-    expect(logSafe("a\r\nb\nc")).toBe("a b c");
-    expect(logSafe("x".repeat(900)).length).toBe(500);
+  it("sanitizeLog removes CR and LF and caps the length", () => {
+    expect(sanitizeLog("a\r\nb\nc")).toBe("a b c");
+    expect(sanitizeLog("x".repeat(900)).length).toBe(500);
   });
 
   it("emptyShape names fields, finish reason and usage, never any text", () => {
