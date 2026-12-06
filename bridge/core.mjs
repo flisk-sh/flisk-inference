@@ -52,7 +52,10 @@ async function readJson(req) {
   try { return JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { return null; }
 }
 
-export function createBridge({ token, origin = ORIGIN, adapters = ADAPTERS, timeoutMs = 120_000, perHour = 120, now = Date.now }) {
+// The limits the README and ADR 0002 state. A test pins them.
+export const LIMITS = { timeoutMs: 120_000, perHour: 120 };
+
+export function createBridge({ token, origin = ORIGIN, adapters = ADAPTERS, timeoutMs = LIMITS.timeoutMs, perHour = LIMITS.perHour, now = Date.now }) {
   const want = hash(`Bearer ${token}`);
   let busy = false, asked = [];
 

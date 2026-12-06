@@ -12,7 +12,7 @@ Anthropic has no "Sign in with Claude" for other sites. Its pages, read on 2026-
 
 - A small program on the person's computer (`bridge/ai-bridge.mjs`) runs the official, unmodified `claude -p`. Claude keeps its own login. No Flisk code reads, copies or sends it.
 - The path is: app page, inference's `/ai-login` iframe, `http://127.0.0.1:17821`, `claude`. No Flisk server sees the messages.
-- **Off by default.** Only GitHub logins in the Worker variable `AI_LOGIN_OWNERS` get the rows. Opening it to everyone needs Anthropic's written approval first, and a new ADR.
+- **Off by default.** Chat shows the rows only to GitHub logins in the Worker variable `AI_LOGIN_OWNERS`. This is a way to keep the feature to its owners, not access control: `/v1/ai-logins` reads a header that any client can send, and `/ai-login` is a public page. Both hold no secret; the bridge's own token and origin check are what protect the login. Opening it to everyone needs Anthropic's written approval first, and a new ADR.
 - Plain chat only: no tools, files, web or computers.
 
 ### How the bridge stays safe

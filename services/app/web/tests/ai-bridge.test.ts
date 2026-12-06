@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AI_LOGINS, BRIDGE_URL } from "../src/ai-logins";
 // @ts-expect-error plain JavaScript: the bridge runs on a person's computer with no build
-import { createBridge, loadToken, ORIGIN, PORT } from "../../../../bridge/core.mjs";
+import { createBridge, LIMITS, loadToken, ORIGIN, PORT } from "../../../../bridge/core.mjs";
 // @ts-expect-error plain JavaScript
 import { ADAPTERS } from "../../../../bridge/adapters.mjs";
 
@@ -135,4 +135,9 @@ test("the token is kept in a file only you can read, and --rotate replaces it", 
   expect(statSync(join(dir, "token")).mode & 0o777).toBe(0o600);
   expect(loadToken(dir, true)).not.toBe(token);
   expect(readFileSync(join(dir, "token"), "utf8")).not.toBe(token);
+});
+
+test("the limits the docs state are the limits the bridge uses", () => {
+  expect(LIMITS).toEqual({ timeoutMs: 120_000, perHour: 120 });
+  expect(readFileSync(join(import.meta.dir, "../../../../docs/adr/0002-claude-login-runs-on-your-computer.md"), "utf8")).toMatch(/two minutes|2 minutes/i);
 });
