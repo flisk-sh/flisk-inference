@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AI_LOGINS, BRIDGE_URL } from "../src/ai-logins";
 // @ts-expect-error plain JavaScript: the bridge runs on a person's computer with no build
-import { allowedOriginsFrom, createBridge, loadToken, ORIGIN, PORT, tokenFile } from "../../../../bridge/core.mjs";
+import { allowedOriginsFrom, createBridge, LIMITS, loadToken, ORIGIN, PORT, tokenFile } from "../../../../bridge/core.mjs";
 // @ts-expect-error plain JavaScript
 import { ADAPTERS } from "../../../../bridge/adapters.mjs";
 
@@ -185,4 +185,9 @@ test("a rejected --allow-origin value cannot inject a new line into the message"
   try { allowedOriginsFrom(["--allow-origin", "http://evil.example\nFAKE LOG LINE\r"]); } catch (e) { msg = (e as Error).message; }
   expect(msg).toContain("--allow-origin must look like");
   expect(msg).not.toMatch(/[\r\n]/);
+});
+
+test("the limits the docs state are the limits the bridge uses", () => {
+  expect(LIMITS).toEqual({ timeoutMs: 120_000, perHour: 120 });
+  expect(readFileSync(join(import.meta.dir, "../../../../docs/adr/0002-claude-login-runs-on-your-computer.md"), "utf8")).toMatch(/two minutes|2 minutes/i);
 });

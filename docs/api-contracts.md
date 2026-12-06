@@ -1,0 +1,243 @@
+# API contracts
+
+Send `Authorization: Bearer <FLISK_API_KEY>` with each request. Use
+`Content-Type: application/json` unless you are uploading an audio file.
+Examples below show the Worker routes and the configured defaults in
+[wrangler.toml](../services/app/web/wrangler.toml).
+
+**Live Workers AI verification is pending.** Local contract tests exercise
+these requests with mocked model responses. The live binding, model inputs,
+and model output quality are tracked in [#151](https://github.com/flisk-sh/flisk-inference/issues/151).
+
+## Structured choices
+
+`POST /v1/choices` takes a nonempty `state` of up to 1,000 characters
+and a nonempty `questions` object of up to 3,000 serialized JSON characters.
+Each question has `instructions` and a `criteria` object mapping candidate
+keys to descriptions. Omit `model` or use `flisk-choices`.
+
+<!-- contract: choices-request -->
+```json
+{
+  "state": "Draw a bicycle.",
+  "questions": {
+    "kind": {
+      "instructions": "Does this ask for a picture?",
+      "criteria": { "image": "A picture", "text": "Words only" }
+    }
+  },
+  "model": "flisk-choices"
+}
+```
+
+A 200 contains the accepted answers. A result is omitted when it names an
+unknown criterion or lacks a numeric confidence between 0 and 1.
+
+<!-- contract: choices-response -->
+```json
+{"answers":{"kind":{"choice":"image","confidence":0.9}}}
+```
+
+| Status | Error body or code |
+| --- | --- |
+| 400 | `error.code: invalid_request` for invalid JSON, fields or size |
+| 401 | `error.code: unauthorized` and `error.type: invalid_request_error` |
+| 429 | `error.code: rate_limited` for the per-key minute limit or `budget_exhausted` for a daily model budget |
+| 502 | `error.code: unparseable` or `upstream_error` |
+| 504 | `error.code: timeout` |
+
+Example 429 for the shared 100 choices per UTC day.
+
+<!-- contract: choices-budget -->
+```json
+{"error":{"code":"budget_exhausted","message":"the choices daily limit of 100 calls is used up; it resets at 00:00 UTC"}}
+```
+
+## Speech to text
+
+`POST /v1/audio/transcribe` and `POST /v1/audio/transcriptions` accept
+the same JSON body. Both also accept `multipart/form-data` with a `file`
+part. Send plain base64 with no data-URL prefix or line breaks. The
+base64 limit is 1,400,000 characters, about 1 MB of decoded audio.
+
+<!-- contract: stt-request -->
+```json
+{"audio":"<base64 audio>"}
+```
+
+A 200 can contain an empty `text` for silence. Missing segment fields
+and language are `null`, and missing segments are `[]`.
+
+<!-- contract: stt-response -->
+```json
+{
+  "text": "Hello.",
+  "transcription_info": { "language": "en" },
+  "segments": [
+    {"start":0,"end":1,"text":"Hello.","no_speech_prob":0.01,"avg_logprob":-0.2}
+  ]
+}
+```
+
+| Status | Error body or code |
+| --- | --- |
+| 400 | `error.code: invalid_request` for a bad body or missing/invalid audio |
+| 401 | `error.code: invalid_api_key` |
+| 405 | `error.code: method_not_allowed` for GET; the outer API rejects other methods with `error.message` |
+| 413 | `error.code: payload_too_large` |
+| 429 | `error.code: rate_limited`, `daily_limit` for all keys or `login_daily_limit` for one account |
+| 502 | `error.code: model_error` or `model_invalid_result` |
+| 503 | `error.code: model_unavailable` when the free model allowance is exhausted |
+
+Example 429 for the shared 200 transcriptions per UTC day. An account
+also has a daily limit of 20.
+
+<!-- contract: stt-budget -->
+```json
+{"error":{"code":"daily_limit","message":"the shared daily limit of 200 transcriptions is used up; it resets at 00:00 UTC"}}
+```
+
+## Image generation
+
+`POST /v1/images/generate` takes a prompt of 1 to 2,000 trimmed
+characters and a login of 1 to 64 letters, digits, underscores, dots
+or hyphens. Send the login in the body or `x-flisk-login`. The body
+takes precedence. The optional `steps` defaults to 4 and is rounded
+to an integer in the range 1–8.
+
+<!-- contract: images-request -->
+```json
+{"prompt":"A red bicycle on a white background","steps":4,"login":"alice"}
+```
+
+A 200 includes one base64-encoded JPEG without a data-URL prefix.
+
+<!-- contract: images-response -->
+```json
+{"image":"<base64 JPEG>"}
+```
+
+| Status | Error body or code |
+| --- | --- |
+| 400 | `error.code: invalid_json`, `invalid_prompt` or `invalid_login` |
+| 401 | `error.code: invalid_api_key` |
+| 405 | `error.code: method_not_allowed` |
+| 413 | `error.code: body_too_large` |
+| 429 | `error.code: login_limit_reached` or `daily_limit_reached`; `Retry-After` is in seconds |
+| 503 | `error.code: model_failed` or `bad_model_result` |
+| 504 | `error.code: timeout` |
+
+Example 429 for the shared 40 draws per UTC day. A case-insensitive
+login also has a daily limit of 6. A draw that reached the model
+uses its slot even if it fails.
+
+<!-- contract: images-budget -->
+```json
+{"error":{"code":"daily_limit_reached","message":"the 40 image draws for today are used up; they reset at 00:00 UTC"}}
+```
+
+## Vision on chat completions
+
+`POST /v1/chat/completions` with model `flisk-wolf-vision` uses the
+last user message. Include exactly one `image_url` part containing a
+base64 PNG, JPEG or WebP data URL and one optional text part. The
+default prompt is `Describe this image.` The decoded image limit is
+3,000,000 bytes. `max_tokens` defaults to 600 and caps at 1,200.
+
+<!-- contract: vision-request -->
+```json
+{
+  "model": "flisk-wolf-vision",
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {"type":"text","text":"What do you see?"},
+        {"type":"image_url","image_url":{"url":"data:image/png;base64,<base64 PNG>"}}
+      ]
+    }
+  ],
+  "stream": false
+}
+```
+
+A 200 is a non-streamed chat completion. Its `model` is the base
+model that answered, which can differ from the requested alias.
+
+<!-- contract: vision-response -->
+```json
+{
+  "id": "chatcmpl-00000000-0000-4000-8000-000000000000",
+  "object": "chat.completion",
+  "created": 1796515200,
+  "model": "@cf/meta/llama-3.2-11b-vision-instruct",
+  "choices": [{"index":0,"message":{"role":"assistant","content":"A red square."},"finish_reason":"stop"}],
+  "usage": {"prompt_tokens":12,"completion_tokens":4,"total_tokens":16}
+}
+```
+
+| Status | Error body or type |
+| --- | --- |
+| 400 | `error.type: invalid_request_error` for invalid input or streaming |
+| 401 | `error.code: unauthorized` and `error.type: invalid_request_error` |
+| 413 | `error.type: invalid_request_error` for an oversized body or image |
+| 429 | `error.type: rate_limit_error` for the per-minute, per-key daily or shared daily limit |
+| 503 | `error.type: api_error` when neither configured model answered |
+
+Example 429 after 10 image questions by the same key in a UTC day.
+The default shared limit is 50 image questions per day.
+
+<!-- contract: vision-budget -->
+```json
+{"error":{"message":"this key's daily limit of 10 image requests is used up; it resets at 00:00 UTC","type":"rate_limit_error"}}
+```
+
+## Fallback chat completions
+
+`POST /v1/chat/completions` with model `flisk-wolf-chat-lite` sends
+the chat to a separately metered model. Send text messages, and
+optionally `max_tokens` up to 1,024 or `stream: true`. The Worker
+sets the temperature to 0. The fallback base model does not use
+`reasoning_effort`.
+
+<!-- contract: fallback-request -->
+```json
+{
+  "model": "flisk-wolf-chat-lite",
+  "messages": [{"role":"user","content":"Say hello."}],
+  "max_tokens": 64
+}
+```
+
+A non-streaming 200 contains an ordinary chat completion. A streaming
+200 uses `text/event-stream` with `chat.completion.chunk` JSON events
+and finishes with `data: [DONE]`.
+
+<!-- contract: fallback-response -->
+```json
+{
+  "id": "chatcmpl-00000000-0000-4000-8000-000000000000",
+  "object": "chat.completion",
+  "created": 1796515200,
+  "model": "flisk-wolf-chat-lite",
+  "choices": [{"index":0,"message":{"role":"assistant","content":"Hello."},"finish_reason":"stop"}],
+  "usage": {"prompt_tokens":3,"completion_tokens":1,"total_tokens":4}
+}
+```
+
+| Status | Error body or type |
+| --- | --- |
+| 400 | `{"error":"invalid JSON"}` for malformed JSON, or `error.type: invalid_request_error` for no text messages |
+| 401 | `error.code: unauthorized` and `error.type: invalid_request_error` |
+| 413 | `{"error":"body too large"}` |
+| 429 | `error.message` identifies the per-minute limit, the key's daily count or the shared fallback budget. A provider allocation error can also return `error.type: rate_limit_error`. |
+| 502 | `error.type: api_error` on a model failure |
+
+Example 429 when the shared fallback neuron budget is exhausted.
+The default per-key request cap is 300 per UTC day. The separate
+account-wide fallback budget defaults to 2,000 neurons per UTC day.
+
+<!-- contract: fallback-budget -->
+```json
+{"error":{"message":"the flisk-wolf-chat-lite daily budget is used up; it resets at 00:00 UTC"}}
+```

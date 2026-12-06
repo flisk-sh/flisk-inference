@@ -79,7 +79,7 @@ test("every failure says what to do, and it can be asked again", async () => {
   expect(await error({})).toContain("not connected yet");
   expect(await error({ token: "x", fetch: async () => { throw new TypeError("Failed to fetch"); } })).toContain("Could not reach the bridge");
   expect(await error({ token: "x", fetch: async () => new Response("{}", { status: 401 }) })).toContain("not connected yet");
-  expect(await error({ token: "x", fetch: async () => Response.json({ error: "busy" }, { status: 429 }) })).toContain("still writing");
+  expect(await error({ token: "x", fetch: async () => Response.json({ error: "busy" }, { status: 429 }) })).toContain("still finishing the last answer");
   expect(await error({ token: "x", fetch: stream('{"t":"error","error":"not_logged_in"}\n') })).toContain("not signed in");
   expect(await error({ token: "x", fetch: stream('{"t":"delta"') })).toContain("could not answer"); // cut off
 });

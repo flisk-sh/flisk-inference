@@ -18,7 +18,7 @@ function page(BRIDGE: string, APPS: string[]) {
     unpaired: "This browser is not connected yet. Open the link the bridge prints when it starts.",
     not_logged_in: "The AI program on this computer is not signed in. Run it once in a terminal and sign in.",
     not_installed: "The AI program is not installed on this computer.",
-    busy: "The bridge is still writing another answer.",
+    busy: "The AI login is still finishing the last answer. If you pressed Stop, wait a few seconds and send again.",
     too_many: "The bridge reached its limit for this hour.",
     timeout: "The answer took longer than two minutes and was stopped.",
     unsafe: "Stopped: the AI program had tools switched on. Update it, then try again.",
