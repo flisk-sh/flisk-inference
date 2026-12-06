@@ -37,7 +37,7 @@ test("the page may call only the bridge, and only the named apps may frame it", 
 // ---- the page's own script, run against a stand-in browser ----
 type Msg = Record<string, unknown>;
 function open({ framed = true, hash = "", token = "", fetch = async (): Promise<Response> => new Response("{}") } = {}) {
-  const js = /<script>([\s\S]*)<\/script>/.exec(loginRunnerHtml())![1];
+  const js = loginRunnerHtml().split("<script>")[1].split("</script>")[0];
   const store: Record<string, string> = token ? { flisk_ai_bridge: token } : {};
   const sent: { m: Msg; to: string }[] = [], calls: { url: string; init: RequestInit }[] = [];
   const el: Record<string, { textContent: string; hidden: boolean; disabled: boolean; onclick?: () => Promise<void> }> = {};
