@@ -1,4 +1,5 @@
 import { expect, mock, test } from "bun:test";
+import connector from "../src/connectors/claude-local.json";
 import { AI_LOGINS, BRIDGE_URL, isLoginOwner, LOGIN_APPS, loginRows } from "../src/ai-logins";
 import { LOGIN_RUNNER_CSP, loginRunnerHtml } from "../src/ai-login-runner";
 
@@ -95,4 +96,14 @@ test("the link: asks first, keeps the token only when the bridge accepts it, and
   await bad.el.b.onclick!();
   expect(bad.store.flisk_ai_bridge).toBe("old");
   expect(open({ framed: false, hash: "#pair=short" }).el.b.hidden).toBe(true);
+});
+
+// The login is a connector (flisk-sh/connectors ADR 0121): this copy must agree with what the code runs, and with the original
+// when a checkout of connectors sits next to this one.
+test("the login comes from its connector file, and the copy agrees with the code and the original", async () => {
+  expect(connector.origin).toBe(BRIDGE_URL);
+  expect(connector.login.runner).toBe("https://inference.flisk.si/ai-login");
+  expect(AI_LOGINS).toEqual([connector.login]);
+  const original = Bun.file(new URL("../../../../../connectors/connectors/claude-local.json", import.meta.url));
+  if (await original.exists()) expect(connector).toEqual(await original.json());
 });

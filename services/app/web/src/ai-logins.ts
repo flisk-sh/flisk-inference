@@ -1,6 +1,9 @@
-// AI logins: a person uses an AI account they already have, with no API key (docs/adr/0001, 0002). This file is the only place
-// one is defined. An app (chat.flisk.si) asks for the rows below, adds them to its model list, and opens a row's `runner` page in
-// a hidden iframe. A new login is one entry here plus an adapter in bridge/adapters.mjs; the app does not change.
+// AI logins: a person uses an AI account they already have, with no API key (docs/adr/0001, 0002, 0003). Each one is a local
+// connector defined in flisk-sh/connectors (ADR 0121) and copied to ./connectors/; edit it there, then copy it here. An app
+// (chat.flisk.si) asks for the rows below, adds them to its model list, and opens a row's `runner` page in a hidden iframe.
+// A new login is one connector file plus an adapter in bridge/adapters.mjs; the app does not change.
+import claudeLocal from "./connectors/claude-local.json";
+
 export interface AiLogin {
   id: string;
   provider: string; // the logo an app shows
@@ -14,19 +17,8 @@ export const BRIDGE_URL = "http://127.0.0.1:17821";
 /** The apps that may put the runner in an iframe. Exact origins: other *.flisk.si sites show pages that visitors wrote. */
 export const LOGIN_APPS = ["https://chat.flisk.si"];
 
-export const AI_LOGINS: AiLogin[] = [
-  {
-    id: "claude",
-    provider: "anthropic",
-    providerName: "Anthropic",
-    models: [
-      { id: "sonnet", name: "Claude Sonnet (my login)", description: "Your own Claude plan, through Claude on this computer. Chat only" },
-      { id: "opus", name: "Claude Opus (my login)", description: "The strongest Claude on your own plan. Chat only" },
-      { id: "haiku", name: "Claude Haiku (my login)", description: "The fastest Claude on your own plan. Chat only" },
-    ],
-    setup: "Start the bridge on this computer (bun bridge/ai-bridge.mjs in flisk-inference) and open the link it prints. Works in Chrome.",
-  },
-];
+// The connectors copies, one per login. The runner address in them is the public one; the rows use the address asked on.
+export const AI_LOGINS: AiLogin[] = [claudeLocal].map((c) => c.login);
 
 /** True for a GitHub login named in AI_LOGIN_OWNERS ("ann,bob"). Unset means nobody, so a login is off until somebody is named. */
 export const isLoginOwner = (login: string | null, owners = ""): boolean =>
