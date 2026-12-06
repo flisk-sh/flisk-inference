@@ -85,8 +85,10 @@ export function createBridge({ token, origin = ORIGIN, allowOrigins = [], adapte
     // Host: stops a hostile site whose name was pointed at 127.0.0.1. Origin: inference's page or an origin the person allowed, never another site.
     // A local server must send its own allowed origin too: a missing Origin is refused, so the rule is the same for everyone. The token is still checked after this.
     const from = req.headers.origin;
-    if (req.headers.host !== `127.0.0.1:${req.socket.localPort}` || typeof from !== 'string' || !allowed.has(from)) return reply(403, { error: 'forbidden' });
-    res.setHeader('access-control-allow-origin', from);
+    // The reply names the allow-list's own copy of the origin, never the request's header value (S8348).
+    const named = typeof from === 'string' ? [...allowed].find((o) => o === from) : undefined;
+    if (req.headers.host !== `127.0.0.1:${req.socket.localPort}` || named === undefined) return reply(403, { error: 'forbidden' });
+    res.setHeader('access-control-allow-origin', named);
     res.setHeader('vary', 'origin');
     res.setHeader('cache-control', 'no-store');
     if (req.method === 'OPTIONS') {
