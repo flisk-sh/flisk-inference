@@ -1,6 +1,8 @@
 // Cloudflare entry: the portal on a Worker, users and keys in D1, the model on Workers AI. Deploy: see DEPLOY.md.
 import modelfile from "../../../../deploy/Modelfile";
 import { type D1, d1Store, d1VisionCounter } from "./d1-store";
+import { aiLoginsResponse } from "./ai-logins";
+import { loginRunnerResponse } from "./ai-login-runner";
 import { browserModelsResponse } from "./browser-models";
 import { runnerResponse } from "./browser-runner";
 import { catalogResponse } from "./catalog";
@@ -27,6 +29,7 @@ interface Env {
   OMNIROUTE_API_KEY?: string; OMNIROUTE_BASE_URL?: string; OMNIROUTE_MODEL?: string; OMNIROUTE_DAILY_LIMIT?: string; // or on an OmniRoute gateway (wins over OpenAI)
   VISION_MODEL?: string; VISION_BASE_MODELS?: string; VISION_DAILY_LIMIT?: string; VISION_DAILY_REQUESTS?: string; // one image on /v1/chat/completions (src/vision.ts)
   STT_BASE_MODEL?: string; STT_DAILY_LIMIT?: string; STT_PER_LOGIN_DAILY_LIMIT?: string; // POST /v1/audio/transcribe (stt.ts): its own budget
+  AI_LOGIN_OWNERS?: string; // GitHub logins that see the AI logins, "ann,bob" (ai-logins.ts). Unset: nobody
   FALLBACK_MODEL?: string; FALLBACK_BASE_MODEL?: string; FALLBACK_DAILY_LIMIT?: string; FALLBACK_DAILY_NEURONS?: string; // small fallback chat model with its own limits (src/fallback.ts)
 }
 type Bindings = Env & TraceEnv;
@@ -73,6 +76,9 @@ function handle(req: Request, env: Env): Promise<Response> {
     if (req.method === "GET" && new URL(req.url).pathname === "/v1/browser-models") return Promise.resolve(browserModelsResponse());
     // The page those models run in, for another *.flisk.si site to put in an iframe (see browser-runner.ts).
     if (req.method === "GET" && new URL(req.url).pathname === "/browser-model") return Promise.resolve(runnerResponse());
+    // AI logins (ai-logins.ts): the model rows one person may use, and the page that talks to the program on their computer.
+    if (req.method === "GET" && new URL(req.url).pathname === "/v1/ai-logins") return Promise.resolve(aiLoginsResponse(req, env.AI_LOGIN_OWNERS));
+    if (req.method === "GET" && new URL(req.url).pathname === "/ai-login") return Promise.resolve(loginRunnerResponse());
     const [perInputToken, perOutputToken] = RATES[env.MODEL] ?? DEAREST;
     // The chat model on its own base model: Qwen3 answers at once with "/no_think" (its thinking would use up the answer).
     const chatBase = env.CHAT_MODEL && env.CHAT_BASE_MODEL ? env.CHAT_BASE_MODEL : undefined;
