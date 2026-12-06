@@ -4,6 +4,8 @@ The API, console and landing page behind **[inference.flisk.si](https://inferenc
 
 Built on [flisk-template-portal](https://github.com/flisk-sh/flisk-template-portal). The model and how good it is: [flisk-model](https://github.com/flisk-sh/flisk-model).
 
+See the [API contracts](docs/api-contracts.md) for request examples, response shapes and error codes for choices, speech to text, image generation, vision and fallback chat.
+
 ## What is here
 
 - **Landing page** with live model status, code samples (curl, Python, Node) and an honest results table.
