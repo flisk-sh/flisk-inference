@@ -9,7 +9,7 @@ import { allowedOriginsFrom, createBridge, loadToken, ORIGIN, PORT, tokenFile } 
 
 const dir = join(homedir(), '.flisk-ai-bridge');
 let allowOrigins;
-try { allowOrigins = allowedOriginsFrom(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exit(1); }
+try { allowOrigins = allowedOriginsFrom(process.argv.slice(2)); } catch (e) { console.error(String(e.message).replace(/[\r\n]/g, ' ')); process.exit(1); }
 const token = loadToken(dir, process.argv.includes('--rotate'));
 const local = allowOrigins.length
   ? `\nAlso answering local servers at: ${allowOrigins.join(', ')}\nThey must send that Origin and the token. The token is in ${tokenFile(dir)} (only you can read it; give a program access only if you trust it).\n`

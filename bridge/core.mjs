@@ -36,7 +36,7 @@ export const tokenFile = (dir) => join(dir, 'token');
 /** One extra origin a local server may use: http, 127.0.0.1 or localhost, an explicit port. Never https, a wildcard, a path or another host. */
 export function parseAllowedOrigin(value) {
   const m = /^http:\/\/(127\.0\.0\.1|localhost):([1-9]\d{0,4})$/.exec(String(value));
-  if (!m || Number(m[2]) > 65535 || Number(m[2]) === PORT) throw new Error(`--allow-origin must look like http://127.0.0.1:PORT or http://localhost:PORT (got "${String(value).slice(0, 80)}")`);
+  if (!m || Number(m[2]) > 65535 || Number(m[2]) === PORT) throw new Error(`--allow-origin must look like http://127.0.0.1:PORT or http://localhost:PORT (got "${String(value).slice(0, 80).replace(/[\r\n]/g, " ")}")`);
   return value;
 }
 

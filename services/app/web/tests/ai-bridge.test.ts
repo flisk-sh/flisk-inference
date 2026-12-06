@@ -179,3 +179,10 @@ test("a chat sent from an allowed local origin is answered and counts against th
   expect(refused.status).toBe(403);
   expect(refused.headers["access-control-allow-origin"]).toBeUndefined();
 });
+
+test("a rejected --allow-origin value cannot inject a new line into the message", () => {
+  let msg = "";
+  try { allowedOriginsFrom(["--allow-origin", "http://evil.example\nFAKE LOG LINE\r"]); } catch (e) { msg = (e as Error).message; }
+  expect(msg).toContain("--allow-origin must look like");
+  expect(msg).not.toMatch(/[\r\n]/);
+});
