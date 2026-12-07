@@ -34,3 +34,15 @@ describe("crawler files", () => {
 		expect(await res.text()).toBe("");
 	});
 });
+
+describe("llms.txt", () => {
+	it("is served as plain text with links to the site", async () => {
+		const res = await get("/llms.txt");
+		expect(res.status).toBe(200);
+		expect(res.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+		expect(res.headers.get("cache-control")).toBe("public, max-age=86400");
+		const body = await res.text();
+		expect(body).toStartWith("# Flisk Inference");
+		expect(body).toContain(`[Home](${BASE}/)`);
+	});
+});

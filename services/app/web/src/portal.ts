@@ -3,6 +3,7 @@
 // Storage, the model call and the page are passed in, so the same code runs under Bun (files + Ollama, src/index.ts)
 // and on Cloudflare (D1 + Workers AI, src/worker.ts).
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { llmsTxt } from "./llms";
 import { openaiUpstream } from "./openai";
 import { meterStream, SSE_HEADERS, wholeAsChunks } from "./sse";
 import { open, PROVIDERS, seal } from "./providers";
@@ -252,6 +253,8 @@ export function createPortal(opts: PortalOptions) {
     // Search engines: crawl the page, keep off the API and sign-in routes, and find the sitemap.
     if (read && path === "/robots.txt")
       return bodyFor(new Response(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /auth/\nDisallow: /v1/\n\nSitemap: ${opts.publicUrl}/sitemap.xml\n`, { headers: { "content-type": "text/plain; charset=utf-8", ...CRAWL_CACHE } }));
+    if (read && path === "/llms.txt")
+      return bodyFor(new Response(llmsTxt(opts.publicUrl), { headers: { "content-type": "text/plain; charset=utf-8", ...CRAWL_CACHE } }));
     if (read && path === "/.well-known/security.txt")
       return bodyFor(new Response(securityTxt(opts.publicUrl), { headers: { "content-type": "text/plain; charset=utf-8", ...CRAWL_CACHE } }));
     if (read && path === "/sitemap.xml")

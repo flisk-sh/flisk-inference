@@ -1,0 +1,24 @@
+// /llms.txt: what this site is, for AI assistants. The facts are the ones in README.md; update both together.
+export const llmsTxt = (publicUrl: string) => `# Flisk Inference
+
+> A free-tier AI model API with an OpenAI-compatible /v1 endpoint. Sign in with GitHub and create an API key.
+> Daily limits are shared by everyone, and keys and usage may be reset.
+
+## API
+
+All calls take the key as a Bearer token. Base URL: ${publicUrl}/v1
+
+- POST /v1/chat/completions and GET /v1/models: chat. flisk-wolf writes and repairs Flisk service.json files; flisk-wolf-chat is for general chat.
+- POST /v1/messages: Anthropic Messages API.
+- POST /v1/images/generate: one image from a prompt.
+- POST /v1/audio/transcribe: speech to text.
+- POST /v1/choices: structured choices from a short text.
+
+## Links
+
+- [Home](${publicUrl}/)
+- [中文](${publicUrl}/zh/)
+- [API contracts](https://github.com/flisk-sh/flisk-inference/blob/main/docs/api-contracts.md): request examples, response shapes, error codes.
+- [Source](https://github.com/flisk-sh/flisk-inference)
+- [The model and its scores](https://github.com/flisk-sh/flisk-model)
+`;
