@@ -24,4 +24,4 @@ bun bridge/ai-bridge.mjs --allow-origin http://127.0.0.1:3000
 - The origin must be `http://127.0.0.1:PORT` or `http://localhost:PORT`. https, wildcards and other hosts are refused. Repeat the flag for more than one.
 - The program must send `Host: 127.0.0.1:17821`, `Origin: <the origin you named>` and `Authorization: Bearer <token>`. The token stays mandatory.
 - The bridge prints where the token is (`~/.flisk-ai-bridge/token`, readable only by you). Give a program access only if you trust it. `--rotate` cuts every program and browser off.
-- Without the flag, only inference's page is answered. Why, and what is still an open question with Anthropic: [ADR 0003](../docs/adr/0003-code-uses-the-local-bridge.md).
+- Without the flag, only inference's page is answered. Why, and what is still an open question with Anthropic: [ADR 0005](../docs/adr/0005-code-uses-the-local-bridge.md).

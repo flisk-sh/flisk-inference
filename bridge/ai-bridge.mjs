@@ -2,7 +2,7 @@
 // Use an AI you are signed in to on this computer (Claude) from chat.flisk.si. See bridge/README.md.
 //   bun bridge/ai-bridge.mjs            start it (node works too)
 //   bun bridge/ai-bridge.mjs --rotate   start it with a new secret: every connected browser is disconnected
-//   bun bridge/ai-bridge.mjs --allow-origin http://127.0.0.1:3000   also answer a server on this computer (repeatable; see docs/adr/0003)
+//   bun bridge/ai-bridge.mjs --allow-origin http://127.0.0.1:3000   also answer a server on this computer (repeatable; see docs/adr/0005)
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { allowedOriginsFrom, createBridge, loadToken, ORIGIN, PORT, tokenFile } from './core.mjs';
