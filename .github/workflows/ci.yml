@@ -36,3 +36,6 @@ jobs:
       - run: bun install
       - run: bun run typecheck
       - run: bun test
+      - name: Root smoke tests
+        working-directory: .
+        run: bun test test/smoke.test.js
