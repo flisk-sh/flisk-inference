@@ -15,7 +15,7 @@ import { fallbackConfig } from "./fallback";
 import { createPortal } from "./portal";
 import { withSecurityHeaders } from "./security-headers";
 import { callEvents, sendTrace, type TraceEnv } from "./trace";
-import { type AiBinding, parseModelfile, workersAiUpstream } from "./workers-ai";
+import { type AiBinding, parseModelfile, workersAiProbe, workersAiUpstream } from "./workers-ai";
 import { DEFAULT_VISION_BASE_MODELS, VISION_MODEL } from "./vision";
 
 interface Env {
@@ -101,6 +101,8 @@ function handle(req: Request, env: Env): Promise<Response> {
       upstream: workersAiUpstream({ ai: env.AI, model: env.MODEL, publicModel: env.PUBLIC_MODEL, prelude: parseModelfile(modelfile), others: { ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: [] } : {}), ...(largeBase ? { [env.LARGE_MODEL as string]: [] } : {}) },
         overrides: { ...(env.CHAT_MODEL && chatBase ? { [env.CHAT_MODEL]: { model: chatBase, systemSuffix: chatBase.includes("qwen3-30b") ? "\n/no_think" : undefined, reasoningEffort: chatBase.includes("qwen3.8") ? "low" : undefined, maxTokens: CHAT_MAX_TOKENS } } : {}),
           ...(largeBase ? { [env.LARGE_MODEL as string]: { model: largeBase, reasoningEffort: "low", maxTokens: CHAT_MAX_TOKENS } } : {}) } }),
+      // /api/status asks the model, not /v1/models: the Workers AI upstream answers that route from memory.
+      probe: workersAiProbe(env.AI, env.MODEL),
       allowedModels: [env.PUBLIC_MODEL, ...(env.CHAT_MODEL ? [env.CHAT_MODEL] : []), ...(largeBase ? [env.LARGE_MODEL as string] : []), ...(visionModel ? [visionModel] : []), ...(fallback ? [fallback.publicModel] : [])],
       vision: visionModel ? { publicModel: visionModel, models: visionModels.length ? visionModels : DEFAULT_VISION_BASE_MODELS, ai: env.AI, dailyLimit: Number(env.VISION_DAILY_LIMIT) || 10,
         totalLimit: Number(env.VISION_DAILY_REQUESTS) || 50, counter: d1VisionCounter(env.DB) } : undefined,

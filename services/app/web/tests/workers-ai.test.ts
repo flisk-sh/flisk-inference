@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseModelfile, workersAiUpstream } from "../src/workers-ai";
+import { parseModelfile, workersAiProbe, workersAiUpstream } from "../src/workers-ai";
 
 const modelfile = readFileSync(join(import.meta.dir, "..", "..", "..", "..", "deploy", "Modelfile"), "utf-8");
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
@@ -13,6 +13,26 @@ describe("parseModelfile", () => {
     expect(msgs[0].content).toContain("You write Flisk service.json files");
     expect(msgs.slice(1).map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant", "user", "assistant", "user", "assistant", "user", "assistant"]);
     expect(msgs.some((m) => m.content.includes('"""'))).toBe(false);
+  });
+});
+
+describe("workersAiProbe", () => {
+  it("makes one tiny model call, so the binding is actually exercised", async () => {
+    const calls: Array<{ model: string; input: Record<string, unknown> }> = [];
+    const probe = workersAiProbe({ run: async (model, input) => { calls.push({ model, input }); return { response: "pong" }; } }, "@cf/qwen/qwen3-30b-a3b-instruct-2507");
+    expect(await probe(AbortSignal.timeout(2500))).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].model).toBe("@cf/qwen/qwen3-30b-a3b-instruct-2507");
+    expect(calls[0].input.max_tokens).toBe(1);
+    expect(calls[0].input.messages).toEqual([{ role: "user", content: "ping" }]);
+  });
+  it("reports the portal unhealthy when the model call fails", async () => {
+    const probe = workersAiProbe({ run: async () => { throw new Error("binding unavailable"); } }, "m");
+    expect(await probe(AbortSignal.timeout(2500))).toBe(false);
+  });
+  it("reports the portal unhealthy when the free allowance is used up", async () => {
+    const probe = workersAiProbe({ run: async () => { throw new Error("4006: daily free allocation used up"); } }, "m");
+    expect(await probe(AbortSignal.timeout(2500))).toBe(false);
   });
 });
 

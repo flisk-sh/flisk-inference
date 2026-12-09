@@ -23,6 +23,9 @@ export interface PortalOptions {
   publicUrl: string;                  // the address people use, no trailing slash
   upstreamUrl?: string;               // what /v1/* is forwarded to, unless `upstream` is set
   upstream?: (path: string, init: RequestInit) => Promise<Response>; // replaces the HTTP forward (Workers AI)
+  // Replaces the /v1/models health check behind /api/status. Workers AI answers /v1/models from memory, so for that
+  // upstream only a real model call can report whether the binding is working.
+  probe?: (signal: AbortSignal) => Promise<boolean>;
   store: Store;                       // users, hashed keys, usage, cookie secret
   dailyLimit?: number;                // model requests per UTC day across all keys; missing: no cap
   sponsorUrl?: string;                // where to sponsor the free tier; added to the daily-limit errors and shown in the console
@@ -147,7 +150,7 @@ export function createPortal(opts: PortalOptions) {
   // It travels in a signed, short-lived cookie (oauthCookie below) that any instance can check.
   // The rate limit below is still counted per instance (see README: best-effort).
   const rate = new Map<string, number[]>();
-  let statusCache: { at: number; ok: boolean } | undefined;
+  let statusCache: { at: number; ok: Promise<boolean> } | undefined;
 
   const json = (code: number, body: unknown, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body), { status: code, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
@@ -289,12 +292,22 @@ export function createPortal(opts: PortalOptions) {
     if (read && opts.ownProviders && path === "/picker.js")
       return bodyFor(new Response(PICKER_JS(opts.publicUrl), { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } }));
     if (req.method === "GET" && path === "/api/status") {
-      if (!statusCache || Date.now() - statusCache.at > 15_000) {
-        let ok = false;
-        try { ok = (await upstream("/v1/models", { signal: AbortSignal.timeout(2500) })).ok; } catch { /* unreachable */ }
-        statusCache = { at: Date.now(), ok };
+      let cache = statusCache;
+      if (!cache || Date.now() - cache.at > 15_000) {
+        const at = Date.now();
+        // One probe per window, shared by every request that arrives while it is still running: the Workers AI probe
+        // is a real model call, so a probe per waiter would spend neurons per waiter. A probe that throws reads as down.
+        const probe = async () => {
+          try {
+            return opts.probe
+              ? await opts.probe(AbortSignal.timeout(2500))
+              : (await upstream("/v1/models", { signal: AbortSignal.timeout(2500) })).ok;
+          } catch { return false; }
+        };
+        cache = { at, ok: probe() };
+        statusCache = cache;
       }
-      return json(200, { ok: statusCache.ok, models: opts.allowedModels ?? [], checkedAt: new Date(statusCache.at).toISOString() });
+      return json(200, { ok: await cache.ok, models: opts.allowedModels ?? [], checkedAt: new Date(cache.at).toISOString() });
     }
     if (path === "/api/config") return json(200, { name: opts.name ?? "Portal", oauth: Boolean(opts.github), dev: Boolean(opts.devLogin), base: opts.publicUrl, models: opts.allowedModels ?? [], beta: Boolean(opts.beta), dailyLimit: opts.dailyLimit ?? null, sponsorUrl: opts.sponsorUrl ?? null,
       limits: { perMinute: ratePerMinute, perDay: opts.dailyLimit ?? null, maxKeys: maxActiveKeys, maxOutputTokens: opts.maxOutputTokens ?? 1024, maxBodyKb: Math.round(maxBody / 1024) } });

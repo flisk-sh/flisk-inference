@@ -12,6 +12,23 @@ export function modelFailure(e: unknown): Response {
 export interface ChatMessage { role: string; content: string }
 export interface AiBinding { run(model: string, input: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<unknown> }
 
+/** The health behind /api/status. The Workers AI upstream answers /v1/models from memory (workersAiUpstream below), so
+ *  that route never touches the binding and cannot fail; this asks the model itself for one token instead. Bounded by
+ *  the caller's signal and the single-token cap, and the portal shares one call between concurrent requests. */
+export function workersAiProbe(ai: AiBinding, model: string) {
+  return async (signal: AbortSignal): Promise<boolean> => {
+    try {
+      await ai.run(model, { messages: [{ role: "user", content: "ping" }], max_tokens: 1 }, { signal });
+      return true;
+    } catch (e) {
+      const message = (e as Error)?.message ?? String(e);
+      // A used-up free allowance is a limit, not a broken binding: say which one it was, then report down.
+      if (/\b4006\b|daily free allocation/i.test(message)) console.warn(`workers ai probe: ${message}`);
+      return false;
+    }
+  };
+}
+
 /** The SYSTEM prompt and MESSAGE examples of an Ollama Modelfile, as chat messages. */
 export function parseModelfile(text: string): ChatMessage[] {
   const out: ChatMessage[] = [];

@@ -489,6 +489,29 @@ describe("status, models and daily usage", () => {
     const down = make({ fetchImpl: (async () => { throw new Error("refused"); }) as unknown as typeof fetch });
     expect(((await (await down.fetch(req("/api/status"))).json()) as { ok: boolean }).ok).toBe(false);
   });
+  it("uses a probe instead of /v1/models when the upstream cannot answer health on its own", async () => {
+    let calls = 0;
+    const p = make({ probe: async () => { calls++; return false; } });
+    const res = await p.fetch(req("/api/status"));
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { ok: boolean }).ok).toBe(false);
+    expect(calls).toBe(1);
+    expect(upstreamCalls).toHaveLength(0);
+  });
+  it("shares one probe between concurrent status requests instead of probing per request", async () => {
+    let calls = 0;
+    const p = make({ probe: async () => { calls++; await new Promise((resolve) => setTimeout(resolve, 10)); return true; } });
+    const [a, b] = await Promise.all([p.fetch(req("/api/status")), p.fetch(req("/api/status"))]);
+    expect(calls).toBe(1);
+    expect(((await a.json()) as { ok: boolean }).ok).toBe(true);
+    expect(((await b.json()) as { ok: boolean }).ok).toBe(true);
+  });
+  it("says not ok rather than 500 when the probe itself throws", async () => {
+    const p = make({ probe: async () => { throw new Error("binding unavailable"); } });
+    const res = await p.fetch(req("/api/status"));
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { ok: boolean }).ok).toBe(false);
+  });
   it("lists only the models it serves, not everything the upstream has", async () => {
     const p = make({ allowedModels: ["flisk-wolf"] });
     const { key } = await newKey(p, await login(p));
