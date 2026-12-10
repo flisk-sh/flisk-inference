@@ -12,20 +12,38 @@ export function modelFailure(e: unknown): Response {
 export interface ChatMessage { role: string; content: string }
 export interface AiBinding { run(model: string, input: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<unknown> }
 
+/** The only two things the probe log is allowed to say. The upstream text never reaches it: a Workers AI error can echo
+ *  the request it failed on, so "no prompt, answer or key in the logs" holds only if the line itself is fixed. */
+const PROBE_QUOTA_LOG = "workers ai probe: the free tier's Workers AI budget is used up for today";
+const PROBE_DOWN_LOG = "workers ai probe: the Workers AI binding is unreachable";
+
 /** The health behind /api/status. The Workers AI upstream answers /v1/models from memory (workersAiUpstream below), so
  *  that route never touches the binding and cannot fail; this asks the model itself for one token instead. Bounded by
- *  the caller's signal and the single-token cap, and the portal shares one call between concurrent requests. */
-export function workersAiProbe(ai: AiBinding, model: string) {
+ *  the caller's signal and the single-token cap, and the portal shares one call between concurrent requests.
+ *
+ *  Every real call spends neurons — on the serving model, @cf/qwen/qwen2.5-coder-32b-instruct, Cloudflare bills 60,000
+ *  per M input tokens and 90,909 per M output tokens, so a "ping" turn is about one neuron — and the free allowance is
+ *  10,000 a day. A cache miss every 15 s would therefore be up to 5,760 calls, over half of it. Real calls are spaced
+ *  by `minIntervalMs` (60 s by default: at most 1,440 a day, about 14% of the free allowance) and the last answer is
+ *  reused inside that window, so the probe spends a bounded number of neurons instead of the whole budget. */
+export function workersAiProbe(ai: AiBinding, model: string, opts: { minIntervalMs?: number; now?: () => number } = {}) {
+  const minIntervalMs = opts.minIntervalMs ?? 60_000;
+  const now = opts.now ?? (() => Date.now());
+  let lastAt = Number.NEGATIVE_INFINITY;
+  let lastOk = false;
   return async (signal: AbortSignal): Promise<boolean> => {
+    if (now() - lastAt < minIntervalMs) return lastOk;
+    lastAt = now();
     try {
       await ai.run(model, { messages: [{ role: "user", content: "ping" }], max_tokens: 1 }, { signal });
-      return true;
+      lastOk = true;
     } catch (e) {
       const message = (e as Error)?.message ?? String(e);
-      // A used-up free allowance is a limit, not a broken binding: say which one it was, then report down.
-      if (/\b4006\b|daily free allocation/i.test(message)) console.warn(`workers ai probe: ${message}`);
-      return false;
+      // A used-up free allowance is a limit, not a broken binding: say which one it was, and never the upstream text.
+      console.warn(/\b4006\b|daily free allocation/i.test(message) ? PROBE_QUOTA_LOG : PROBE_DOWN_LOG);
+      lastOk = false;
     }
+    return lastOk;
   };
 }
 

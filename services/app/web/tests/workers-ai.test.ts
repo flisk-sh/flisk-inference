@@ -34,6 +34,31 @@ describe("workersAiProbe", () => {
     const probe = workersAiProbe({ run: async () => { throw new Error("4006: daily free allocation used up"); } }, "m");
     expect(await probe(AbortSignal.timeout(2500))).toBe(false);
   });
+  it("keeps the upstream error text out of the logs, so a prompt or key echoed in it cannot leak", async () => {
+    const lines: string[] = [];
+    const warn = console.warn;
+    console.warn = (...args: unknown[]) => { lines.push(args.map(String).join(" ")); };
+    try {
+      const probe = workersAiProbe({ run: async () => { throw new Error("4006: SENTINEL-must-not-leak prompt=hello key=sk-1234"); } }, "m");
+      expect(await probe(AbortSignal.timeout(2500))).toBe(false);
+    } finally { console.warn = warn; }
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("budget is used up");
+    expect(lines.join(" ")).not.toContain("SENTINEL-must-not-leak");
+    expect(lines.join(" ")).not.toContain("sk-1234");
+  });
+  it("spaces real calls by the interval, so a status poll cannot spend the daily neuron allowance", async () => {
+    let calls = 0;
+    let clock = 0;
+    const probe = workersAiProbe({ run: async () => { calls += 1; return {}; } }, "m", { minIntervalMs: 60_000, now: () => clock });
+    expect(await probe(AbortSignal.timeout(2500))).toBe(true);
+    clock = 59_000;
+    expect(await probe(AbortSignal.timeout(2500))).toBe(true);
+    expect(calls).toBe(1);
+    clock = 61_000;
+    expect(await probe(AbortSignal.timeout(2500))).toBe(true);
+    expect(calls).toBe(2);
+  });
 });
 
 describe("workersAiUpstream", () => {
