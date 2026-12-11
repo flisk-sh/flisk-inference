@@ -220,7 +220,7 @@ const ZH_T={
  "Read the full test and results":"阅读完整测试与结果","Read the test results":"阅读测试结果",
  "Flisk Inference · free tier · ":"Flisk Inference · 免费版 · ","open source (MIT)":"开源（MIT）",
  "Free tier limits":"免费版限额","Shared by everyone today":"今日全体用户共用"," requests":" 次请求","Resets at 00:00 UTC.":"每天 UTC 00:00 重置。"," Sponsors pay for these free calls. ":" 这些免费调用由赞助者出资。","Become a sponsor":"成为赞助者",
- " / minute":" / 分钟","per API key":"每个 API 密钥"," / day":" / 天","no daily cap":"无每日上限","shared across all users":"所有用户共用"," tokens":" 个令牌","output per request":"每次请求的输出"," keys":" 个密钥","active per account":"每个账号可用","No streaming":"不支持流式输出","stream: true returns 400":"stream: true 会返回 400",
+ " / minute":" / 分钟","per API key":"每个 API 密钥"," / day":" / 天","no daily cap":"无每日上限","shared across all users":"所有用户共用"," tokens":" 个令牌","output per request":"每次请求的输出"," keys":" 个密钥","active per account":"每个账号可用","Streaming":"流式输出","SSE (stream: true)":"流式 SSE（stream: true）",
  "Overview":"概览","API keys":"API 密钥","Your model":"你的模型","Usage":"用量","Integrations":"集成","Docs":"文档","Free tier":"免费版",
  "Free, with no card. Usage is shared by everyone, and keys may be reset.":"免费，无需信用卡。正式上线前，密钥和用量可能会被重置。",
  "Use your GitHub account to create API keys and see your usage. We only read your public login.":"使用 GitHub 账号创建 API 密钥并查看用量。我们只读取你的公开用户名。",
@@ -234,7 +234,7 @@ const ZH_T={
  "never":"从未","just now":"刚刚",
  "Base URL":"基础 URL","Endpoints":"端点","Auth":"认证","Errors":"错误码",
  ": Qwen2.5-Coder 32B on Cloudflare Workers AI, with Flisk's rules and examples in front of every request":"：运行在 Cloudflare Workers AI 上的 Qwen2.5-Coder 32B，每次请求前都附带 Flisk 的规则和示例",
- "Streaming requested, another model name, or empty messages.":"请求了流式输出、使用了其他模型名，或消息为空。","Missing or revoked key.":"密钥缺失或已被撤销。",
+ "Another model name or empty messages (or streaming with flisk-wolf-vision).":"使用了其他模型名或消息为空（或对 flisk-wolf-vision 请求了流式输出）。","Missing or revoked key.":"密钥缺失或已被撤销。",
  "Over the per-key rate or the shared daily limit (see the limits on the Overview page).":"超出单个密钥的速率限制或共用的每日上限（见概览页的限额）。","The model call failed; retry.":"模型调用失败，请重试。",
  "Run your calls on your own OpenAI, Claude or OpenRouter account instead of the free shared model. Paste the key once: it is stored encrypted and never shown again.":"用你自己的 OpenAI、Claude 或 OpenRouter 账号来运行调用，而不是使用免费的共享模型。密钥只需粘贴一次：它会加密保存，并且不会再次显示。",
  "Other Flisk sites (chat, fleet, host) show this same picker and use your choice.":"其他 Flisk 网站（chat、fleet、host）会显示同一个选择器，并使用你的选择。",
@@ -242,7 +242,7 @@ const ZH_T={
  "GitHub Actions: review every PR":"GitHub Actions：审查每个 PR","CI: fix a rejected file":"CI：修复被拒绝的文件",
  "Anything that takes an OpenAI base URL works: base URL ":"凡是支持设置 OpenAI 基础 URL 的工具都能用：基础 URL ",
  ", model ":"，模型 ",", and your key in FLISK_API_KEY. Keep the key out of browser code.":"，密钥放在 FLISK_API_KEY 中。不要把密钥放进浏览器代码。",
- "Each snippet was run against this endpoint on 10 Nov 2026. Use the non-streaming calls (generateText, invoke, create): streaming is not supported.":"每段示例代码都已于 2026 年 11 月 10 日对该端点实际运行过。请使用非流式调用（generateText、invoke、create）：不支持流式输出。",
+ "Each snippet was run against this endpoint on 10 Nov 2026. Pass stream: true for SSE events ending in data: [DONE].":"每段示例代码都已于 2026 年 11 月 10 日对该端点实际运行过。传入 stream: true 可接收以 data: [DONE] 结尾的 SSE 事件流。",
  "Do I need MCP?":"我需要 MCP 吗？",
  "Usually not. Claude Code, Cursor and other coding agents already manage Flisk services through ":"通常不需要。Claude Code、Cursor 等编程智能体已经可以通过 ",
  ". This API is for what you build yourself: a CI step, an internal tool, a bot, or your own agent.":" 管理 Flisk 服务。这个 API 适用于你自己构建的东西：CI 步骤、内部工具、机器人或你自己的智能体。",
@@ -407,7 +407,7 @@ function integrations(){return tabbed(INTEGRATIONS.map(([k,l])=>[k,l]),"gha",k=>
 function integrationsView(){return h("div",{},
  h("p",{class:"sub",style:"color:var(--mut);max-width:44em;margin:0 0 16px"},"Anything that takes an OpenAI base URL works: base URL ",h("code",{},location.origin+"/v1"),", model ",h("code",{},M()),", and your key in FLISK_API_KEY. Keep the key out of browser code."),
  integrations(),
- h("p",{style:"color:var(--faint);font-size:13px;margin-top:12px"},"Each snippet was run against this endpoint on 10 Nov 2026. Use the non-streaming calls (generateText, invoke, create): streaming is not supported."),
+ h("p",{style:"color:var(--faint);font-size:13px;margin-top:12px"},"Each snippet was run against this endpoint on 10 Nov 2026. Pass stream: true for SSE events ending in data: [DONE]."),
  h("h3",{style:"margin:26px 0 10px;font-size:17px"},"Do I need MCP?"),
  h("p",{style:"color:var(--mut);max-width:44em;margin:0"},"Usually not. Claude Code, Cursor and other coding agents already manage Flisk services through ",h("code",{},"flisk mcp"),". This API is for what you build yourself: a CI step, an internal tool, a bot, or your own agent."))}
 
@@ -471,7 +471,7 @@ function limitsCard(today){const L=cfg.limits||{};const used=today?today.used:0,
   lim?h("div",{style:"margin-bottom:14px"},h("div",{style:"display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:6px"},h("span",{},"Shared by everyone today"),h("b",{class:"mono"},fmt(used)+" / "+fmt(lim)+T(" requests"))),
    h("div",{class:"meter",style:"height:8px"},h("b",{style:`width:${pct}%;background:${pct>=90?"var(--red)":pct>=60?"var(--amber)":"var(--acc)"}`})),
    h("small",{style:"color:var(--faint)"},"Resets at 00:00 UTC.",cfg.sponsorUrl?" Sponsors pay for these free calls. ":"",cfg.sponsorUrl?h("a",{href:cfg.sponsorUrl,target:"_blank",rel:"noopener"},"Become a sponsor"):null)):null,
-  h("table",{},h("tbody",{},...[[fmt(L.perMinute||30)+T(" / minute"),"per API key"],[lim?fmt(lim)+T(" / day"):"no daily cap","shared across all users"],[fmt(L.maxOutputTokens||1024)+T(" tokens"),"output per request"],[fmt(L.maxKeys||10)+T(" keys"),"active per account"],["No streaming","stream: true returns 400"]].map(([a,b])=>h("tr",{},h("td",{class:"mono",style:"white-space:nowrap"},a),h("td",{style:"color:var(--mut)"},b))))))}
+  h("table",{},h("tbody",{},...[[fmt(L.perMinute||30)+T(" / minute"),"per API key"],[lim?fmt(lim)+T(" / day"):"no daily cap","shared across all users"],[fmt(L.maxOutputTokens||1024)+T(" tokens"),"output per request"],[fmt(L.maxKeys||10)+T(" keys"),"active per account"],["Streaming","SSE (stream: true)"]].map(([a,b])=>h("tr",{},h("td",{class:"mono",style:"white-space:nowrap"},a),h("td",{style:"color:var(--mut)"},b))))))}
 
 /* ---------- landing ---------- */
 const RESULTS=[["Claude Haiku 5.5","Large hosted",57,17],["Claude Sonnet 5.5","Large hosted",57,17],["flisk-wolf, prompted 7B","Small, long prompt",54,17],["flisk-wolf, trained 1.5B","Tiny, trained on a laptop (not served yet)",60,17]];
@@ -565,7 +565,7 @@ function docsView(){const row=(a,b)=>h("tr",{},h("td",{class:"mono",style:"white
  h("div",{class:"card",style:"padding:6px 10px;margin-bottom:18px"},h("table",{},h("tbody",{},
   row("Base URL",location.origin+"/v1"),row("Endpoints","POST /chat/completions, GET /models"),row("Auth","Authorization: Bearer <your key>"),
   row("Model",M()+T(": Qwen2.5-Coder 32B on Cloudflare Workers AI, with Flisk's rules and examples in front of every request"))))),
- h("h3",{style:"margin:0 0 10px;font-size:17px"},"Errors"),h("div",{class:"card",style:"padding:6px 10px"},h("table",{},h("tbody",{},...[["400","Streaming requested, another model name, or empty messages."],["401","Missing or revoked key."],["413",ZH?"请求体超过 "+((cfg.limits&&cfg.limits.maxBodyKb)||64)+" KB。":"Request body over "+((cfg.limits&&cfg.limits.maxBodyKb)||64)+" KB."],["429","Over the per-key rate or the shared daily limit (see the limits on the Overview page)."],["502","The model call failed; retry."]].map(([a,b])=>row(a,b))))),
+ h("h3",{style:"margin:0 0 10px;font-size:17px"},"Errors"),h("div",{class:"card",style:"padding:6px 10px"},h("table",{},h("tbody",{},...[["400","Another model name or empty messages (or streaming with flisk-wolf-vision)."],["401","Missing or revoked key."],["413",ZH?"请求体超过 "+((cfg.limits&&cfg.limits.maxBodyKb)||64)+" KB。":"Request body over "+((cfg.limits&&cfg.limits.maxBodyKb)||64)+" KB."],["429","Over the per-key rate or the shared daily limit (see the limits on the Overview page)."],["502","The model call failed; retry."]].map(([a,b])=>row(a,b))))),
  h("p",{style:"margin-top:18px"},h("a",{class:"btn sm",href:"?section=integrations"},"Code for your SDK")))}
 async function modelView(){return h("div",{},h("p",{class:"sub"},"Run your calls on your own OpenAI, Claude or OpenRouter account instead of the free shared model. Paste the key once: it is stored encrypted and never shown again."),h("div",{class:"card"},h("iframe",{src:"/picker",title:"Choose your model",style:"width:100%;height:340px;border:0"})),h("p",{style:"color:var(--mut);margin-top:14px;font-size:13px"},"Other Flisk sites (chat, fleet, host) show this same picker and use your choice."))}
 const VIEWS={model:["Your model",modelView],overview:["Overview",overview],usecases:["Use cases",async()=>useCasesView()],integrations:["Integrations",async()=>integrationsView()],keys:["API keys",keysView],usage:["Usage",usageView],docs:["Docs",async()=>docsView()]};
