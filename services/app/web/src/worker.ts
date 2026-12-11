@@ -50,6 +50,11 @@ const CHAT_MAX_TOKENS = 2048;
 let portal: ReturnType<typeof createPortal> | undefined;
 export default {
   async fetch(req: Request, env: Bindings, ctx?: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
+    const url = new URL(req.url);
+    if (url.protocol === "http:" && url.hostname !== "127.0.0.1" && url.hostname !== "localhost") {
+      url.protocol = "https:";
+      return withSecurityHeaders(new Response(null, { status: 301, headers: { location: url.href } }));
+    }
     const started = Date.now();
     let res: Response;
     try {

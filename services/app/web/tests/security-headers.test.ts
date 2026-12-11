@@ -36,3 +36,9 @@ test("the Worker adds the headers and keeps the public catalog readable cross-or
   expect(res.headers.get("x-frame-options")).toBeNull();
   expect(res.headers.get("strict-transport-security")).toBe("max-age=31536000; includeSubDomains");
 });
+
+test("redirects plain http requests to https with 301, preserving path and query", async () => {
+  const res = await worker.fetch(new Request("http://inference.flisk.si/docs?foo=bar"), {} as never);
+  expect(res.status).toBe(301);
+  expect(res.headers.get("location")).toBe("https://inference.flisk.si/docs?foo=bar");
+});
