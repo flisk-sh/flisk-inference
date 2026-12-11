@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseModelfile, workersAiUpstream } from "../src/workers-ai";
+import { parseModelfile, workersAiProbe, workersAiUpstream } from "../src/workers-ai";
 
 const modelfile = readFileSync(join(import.meta.dir, "..", "..", "..", "..", "deploy", "Modelfile"), "utf-8");
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
@@ -13,6 +13,51 @@ describe("parseModelfile", () => {
     expect(msgs[0].content).toContain("You write Flisk service.json files");
     expect(msgs.slice(1).map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant", "user", "assistant", "user", "assistant", "user", "assistant"]);
     expect(msgs.some((m) => m.content.includes('"""'))).toBe(false);
+  });
+});
+
+describe("workersAiProbe", () => {
+  it("makes one tiny model call, so the binding is actually exercised", async () => {
+    const calls: Array<{ model: string; input: Record<string, unknown> }> = [];
+    const probe = workersAiProbe({ run: async (model, input) => { calls.push({ model, input }); return { response: "pong" }; } }, "@cf/qwen/qwen3-30b-a3b-instruct-2507");
+    expect(await probe(AbortSignal.timeout(2500))).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].model).toBe("@cf/qwen/qwen3-30b-a3b-instruct-2507");
+    expect(calls[0].input.max_tokens).toBe(1);
+    expect(calls[0].input.messages).toEqual([{ role: "user", content: "ping" }]);
+  });
+  it("reports the portal unhealthy when the model call fails", async () => {
+    const probe = workersAiProbe({ run: async () => { throw new Error("binding unavailable"); } }, "m");
+    expect(await probe(AbortSignal.timeout(2500))).toBe(false);
+  });
+  it("reports the portal unhealthy when the free allowance is used up", async () => {
+    const probe = workersAiProbe({ run: async () => { throw new Error("4006: daily free allocation used up"); } }, "m");
+    expect(await probe(AbortSignal.timeout(2500))).toBe(false);
+  });
+  it("keeps the upstream error text out of the logs, so a prompt or key echoed in it cannot leak", async () => {
+    const lines: string[] = [];
+    const warn = console.warn;
+    console.warn = (...args: unknown[]) => { lines.push(args.map(String).join(" ")); };
+    try {
+      const probe = workersAiProbe({ run: async () => { throw new Error("4006: SENTINEL-must-not-leak prompt=hello key=sk-1234"); } }, "m");
+      expect(await probe(AbortSignal.timeout(2500))).toBe(false);
+    } finally { console.warn = warn; }
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("budget is used up");
+    expect(lines.join(" ")).not.toContain("SENTINEL-must-not-leak");
+    expect(lines.join(" ")).not.toContain("sk-1234");
+  });
+  it("spaces real calls by the interval, so a status poll cannot spend the daily neuron allowance", async () => {
+    let calls = 0;
+    let clock = 0;
+    const probe = workersAiProbe({ run: async () => { calls += 1; return {}; } }, "m", { minIntervalMs: 60_000, now: () => clock });
+    expect(await probe(AbortSignal.timeout(2500))).toBe(true);
+    clock = 59_000;
+    expect(await probe(AbortSignal.timeout(2500))).toBe(true);
+    expect(calls).toBe(1);
+    clock = 61_000;
+    expect(await probe(AbortSignal.timeout(2500))).toBe(true);
+    expect(calls).toBe(2);
   });
 });
 
