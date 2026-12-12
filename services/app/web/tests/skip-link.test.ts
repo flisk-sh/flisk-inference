@@ -16,6 +16,9 @@ describe("inference skip link", () => {
 
 	it("gives the app main landmark an id for the skip link", () => {
 		expect(indexHtml).toContain('h("main",{id:"main"}');
+		expect(indexHtml).toContain('<main id="main">');
+		const landingBlock = indexHtml.slice(indexHtml.indexOf("function landing()"), indexHtml.indexOf("function shell("));
+		expect(landingBlock).toContain('h("main",{id:"main"}');
 	});
 
 	it("keeps the app skip link hidden until focused", () => {
