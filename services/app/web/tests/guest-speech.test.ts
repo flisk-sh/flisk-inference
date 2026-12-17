@@ -1,23 +1,9 @@
 // Speech without a key (src/guest-speech.ts). No test calls a real model.
-import { Database } from "bun:sqlite";
 import { describe, expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import type { D1, D1Statement } from "../src/d1-store";
 import { d1GuestCounter } from "../src/guest";
 import { createGuestSpeech, type GuestSpeechOptions, wavSeconds } from "../src/guest-speech";
+import { d1 } from "./fixtures/guest-db";
 
-function d1(): D1 & { sql: Database } {
-  const sql = new Database(":memory:");
-  sql.exec(readFileSync(join(import.meta.dir, "..", "migrations", "0009_guest.sql"), "utf-8"));
-  const stmt = (q: string, v: unknown[] = []): D1Statement => ({
-    bind: (...b: unknown[]) => stmt(q, b),
-    first: async <T>() => (sql.query(q).get(...(v as never[])) ?? null) as T | null,
-    run: async () => sql.query(q).run(...(v as never[])),
-    all: async <T>() => ({ results: sql.query(q).all(...(v as never[])) as T[] }),
-  });
-  return { sql, prepare: (q: string) => stmt(q), batch: async (s: D1Statement[]) => { for (const x of s) await x.run(); } };
-}
 export function wav(seconds: number, rate = 16_000): Uint8Array {
   const n = Math.round(seconds * 16_000) * 2, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
   const tag = (at: number, s: string) => { for (let i = 0; i < 4; i++) b[at + i] = s.charCodeAt(i); };

@@ -1,23 +1,9 @@
 // The guest AI (src/guest.ts): no key, its own limits, nothing shared with the keyed API. No test calls a real model.
-import { Database } from "bun:sqlite";
 import { describe, expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { agentUpstream } from "../src/anthropic";
-import type { D1, D1Statement } from "../src/d1-store";
 import { createGuest, d1GuestCounter, guestAddress, type GuestOptions } from "../src/guest";
+import { d1 } from "./fixtures/guest-db";
 
-function d1(): D1 & { sql: Database } {
-  const sql = new Database(":memory:");
-  sql.exec(readFileSync(join(import.meta.dir, "..", "migrations", "0009_guest.sql"), "utf-8"));
-  const stmt = (q: string, v: unknown[] = []): D1Statement => ({
-    bind: (...b: unknown[]) => stmt(q, b),
-    first: async <T>() => (sql.query(q).get(...(v as never[])) ?? null) as T | null,
-    run: async () => sql.query(q).run(...(v as never[])),
-    all: async <T>() => ({ results: sql.query(q).all(...(v as never[])) as T[] }),
-  });
-  return { sql, prepare: (q: string) => stmt(q), batch: async (s: D1Statement[]) => { for (const x of s) await x.run(); } };
-}
 const hi = { messages: [{ role: "user", content: "hi" }] };
 const ask = (body: unknown = hi, headers: Record<string, string> = {}) =>
   new Request("https://i.test/v1/guest/messages", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "1.2.3.4", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
