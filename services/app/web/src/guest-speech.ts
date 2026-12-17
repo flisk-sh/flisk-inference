@@ -14,7 +14,7 @@ const PER_MINUTE = 60; // a spoken request asks a few times, so the words show w
 
 export interface GuestSpeechOptions {
   ai: AiBinding; model: string; counter: GuestCounter; secret: () => string;
-  dailySeconds: number; totalSeconds: number; secondTryMs?: number; now?: () => number;
+  dailySeconds: number; totalSeconds: number; tryAgainMs?: number[]; fast?: ReturnType<typeof groqSpeech>; now?: () => number;
 }
 
 /** Seconds of sound in a plain 16 kHz mono 16 bit WAV, or null for anything else. */
@@ -34,18 +34,50 @@ function base64(b: Uint8Array): string {
   return btoa(s);
 }
 
-// vad_filter: without it Whisper answers silence and noise with "Thank you.". The hint makes it write addresses as addresses.
-const HOW = { vad_filter: true, initial_prompt: "Commands for a browser: open github.com, go to flisk.si, scroll down." };
+// vad_filter: without it Whisper answers silence and noise with "Thank you.". The hint makes it write addresses as addresses
+// ("docs.new", not "Docs New"). Keep it in English only: with Ukrainian in it, German came out in Cyrillic.
+const HOW = { vad_filter: true, initial_prompt: "Commands for a browser: open docs.new, sheets.new, github.com, flisk.si, Google Chrome." };
 
-/** Most answers take a second, some take six. After `wait` ms, or when the first try fails, it asks once more and takes whichever is first. */
-async function quickest<T>(run: () => Promise<T>, wait: number, onSecond: () => void): Promise<T> {
-  const first = run();
-  const second = new Promise<T>((ok, no) => {
-    const go = () => { onSecond(); run().then(ok, no); };
-    const timer = setTimeout(go, wait);
-    first.then(() => clearTimeout(timer), () => { clearTimeout(timer); go(); });
+/** Cloudflare's queue decides how long an answer takes: 0.6 to 11 seconds for the same sound. So it asks again after each of `waits` ms,
+ *  or at once when every try so far has failed, and takes whichever answers first. */
+async function quickest<T>(run: () => Promise<T>, waits: number[], onMore: () => void): Promise<T> {
+  return new Promise<T>((ok, no) => {
+    let left = waits.length, open = 0, over = false;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const go = (more: boolean) => {
+      if (over) return;
+      if (more) { if (left === 0) return; left--; onMore(); }
+      open++;
+      run().then((v) => { over = true; timers.forEach(clearTimeout); ok(v); }, (e) => {
+        open--;
+        if (over || open > 0) return;
+        if (left > 0) return go(true);
+        over = true; timers.forEach(clearTimeout); no(e);
+      });
+    };
+    for (const ms of waits) timers.push(setTimeout(() => go(true), ms));
+    go(false);
   });
-  try { return await Promise.any([first, second]); } catch (e) { throw (e as AggregateError).errors[0]; }
+}
+
+/** Whisper on Groq, which answers in a fraction of a second. Only used when the owner sets GROQ_API_KEY. Throws when it cannot answer. */
+export function groqSpeech(key: string, fetcher: typeof fetch = fetch): (sound: Uint8Array, language: string | null) => Promise<{ text: string; language: string | null }> {
+  return async (sound, language) => {
+    const form = new FormData();
+    form.set("file", new File([sound as BlobPart], "speech.wav", { type: "audio/wav" }));
+    form.set("model", "whisper-large-v3-turbo");
+    form.set("response_format", "verbose_json");
+    form.set("temperature", "0");
+    form.set("prompt", HOW.initial_prompt);
+    if (language) form.set("language", language);
+    const r = await fetcher("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(1500) });
+    if (!r.ok) throw new Error(`speech provider: ${r.status}`);
+    const o = (await r.json()) as { text?: unknown; segments?: Array<{ no_speech_prob?: number }> };
+    if (typeof o.text !== "string") throw new Error("speech provider: no text");
+    // It has no filter for silence: when every part is most likely not speech, the words are made up.
+    const made = !!o.segments?.length && o.segments.every((s) => (s.no_speech_prob ?? 0) > 0.6);
+    return { text: made ? "" : o.text.trim(), language: null };
+  };
 }
 
 export function createGuestSpeech(opts: GuestSpeechOptions) {
@@ -76,11 +108,15 @@ export function createGuestSpeech(opts: GuestSpeechOptions) {
       if ((await opts.counter.take(`speech:${who}`, day, cost)).requests > opts.dailySeconds) return sttError(429, "visitor_daily_limit", "your free speech for today is used up; it resets at 00:00 UTC");
       if ((await opts.counter.take("speech:*", day, cost)).requests > opts.totalSeconds) return sttError(429, "daily_limit", "today's free speech for everybody is used up; it resets at 00:00 UTC");
 
+      if (opts.fast) {
+        try { return Response.json(await opts.fast(body, asked), { headers: { "cache-control": "no-store" } }); }
+        catch { /* busy, slow or over its limit: Workers AI answers instead */ }
+      }
       let out: unknown;
       const input = { audio: base64(body), ...HOW, ...(asked ? { language: asked } : {}) };
-      // A second try costs the account too, so it counts for everybody's seconds, but not for the visitor's.
+      // Another try costs the account too, so it counts for everybody's seconds, but not for the visitor's.
       const also = () => { opts.counter.take("speech:*", day, cost).catch(() => {}); };
-      try { out = await quickest(async () => opts.ai.run(opts.model, input), opts.secondTryMs ?? 800, also); }
+      try { out = await quickest(async () => opts.ai.run(opts.model, input), opts.tryAgainMs ?? [300, 1800], also); }
       catch (e) {
         if (/\b4006\b|daily free allocation/i.test((e as Error)?.message ?? "")) return sttError(429, "daily_limit", "today's free speech for everybody is used up; it resets at 00:00 UTC");
         return sttError(502, "model_error", "the speech model failed; try again"); // the reason stays here

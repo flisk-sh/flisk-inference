@@ -46,7 +46,9 @@ GUEST_DAILY_REQUESTS = "400"
 GUEST_DAILY_NEURONS = "2000"
 # Speech to text without a key (POST /v1/guest/transcribe, src/guest-speech.ts), so Flisk Control can hear with no setup. Same Whisper model as below.
 # Counted in seconds of sound: for one visitor a day, and for everybody a day ("0" turns it off). A second costs about 0.8 neurons
-# (46.63 a minute), so 3600 seconds is at most about 2,800 of the account's 10,000 free neurons. There is no backup model for speech.
+# (46.63 a minute), so 3600 seconds is at most about 2,800 of the account's 10,000 free neurons. Slow answers are
+# asked for again (up to three tries), and every try counts for everybody. Optional secret GROQ_API_KEY: the same Whisper model on Groq is asked
+# first and answers much faster, but then the sound goes to Groq, so the apps' privacy texts must say so before it is set. Without it nothing changes.
 GUEST_SPEECH_DAILY_SECONDS = "2400"
 GUEST_SPEECH_TOTAL_SECONDS = "3600"
 # Shared by every key: keeps the beta inside the Workers AI free daily allowance.

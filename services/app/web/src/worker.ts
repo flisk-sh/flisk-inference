@@ -13,7 +13,7 @@ import { gatewayOverflow, openaiUpstream } from "./openai";
 import { imageOptions } from "./images";
 import { fallbackConfig } from "./fallback";
 import { createGuest, d1GuestCounter } from "./guest";
-import { createGuestSpeech } from "./guest-speech";
+import { createGuestSpeech, groqSpeech } from "./guest-speech";
 import { createPortal } from "./portal";
 import { withSecurityHeaders } from "./security-headers";
 import { callEvents, sendTrace, type TraceEnv } from "./trace";
@@ -31,6 +31,7 @@ interface Env {
   IMAGE_BASE_MODEL?: string; IMAGE_PER_LOGIN_DAILY_LIMIT?: string; IMAGE_DAILY_LIMIT?: string; // POST /v1/images/generate (FLUX.1 schnell), see images.ts
   OMNIROUTE_API_KEY?: string; OMNIROUTE_BASE_URL?: string; OMNIROUTE_MODEL?: string; OMNIROUTE_DAILY_LIMIT?: string; // or on an OmniRoute gateway (wins over OpenAI)
   VISION_MODEL?: string; VISION_BASE_MODELS?: string; VISION_DAILY_LIMIT?: string; VISION_DAILY_REQUESTS?: string; // one image on /v1/chat/completions (src/vision.ts)
+  GROQ_API_KEY?: string; // POST /v1/guest/transcribe: faster Whisper, optional
   STT_BASE_MODEL?: string; STT_DAILY_LIMIT?: string; STT_PER_LOGIN_DAILY_LIMIT?: string; // POST /v1/audio/transcribe (stt.ts): its own budget
   AI_LOGIN_OWNERS?: string; // GitHub logins that see the AI logins, "ann,bob" (ai-logins.ts). Unset: nobody
   FALLBACK_MODEL?: string; FALLBACK_BASE_MODEL?: string; FALLBACK_DAILY_LIMIT?: string; FALLBACK_DAILY_NEURONS?: string; // small fallback chat model with its own limits (src/fallback.ts)
@@ -132,7 +133,7 @@ function handle(req: Request, env: Env): Promise<Response> {
       guest: agentRun && Number(env.GUEST_DAILY_REQUESTS) > 0 ? createGuest({ run: agentRun, counter: d1GuestCounter(env.DB), secret: () => env.SESSION_SECRET, dailyLimit: Number(env.GUEST_DAILY_LIMIT) || 40, totalLimit: Number(env.GUEST_DAILY_REQUESTS),
         dailyNeurons: Number(env.GUEST_DAILY_NEURONS) || 2000, perInputToken: guestIn, perOutputToken: guestOut }) : undefined,
       guestSpeech: Number(env.GUEST_SPEECH_TOTAL_SECONDS) > 0 ? createGuestSpeech({ ai: env.AI, model: env.STT_BASE_MODEL || "@cf/openai/whisper-large-v3-turbo", counter: d1GuestCounter(env.DB), secret: () => env.SESSION_SECRET,
-        dailySeconds: Number(env.GUEST_SPEECH_DAILY_SECONDS) || 300, totalSeconds: Number(env.GUEST_SPEECH_TOTAL_SECONDS) }) : undefined,
+        dailySeconds: Number(env.GUEST_SPEECH_DAILY_SECONDS) || 300, totalSeconds: Number(env.GUEST_SPEECH_TOTAL_SECONDS), fast: env.GROQ_API_KEY ? groqSpeech(env.GROQ_API_KEY) : undefined }) : undefined,
       images: imageOptions(env),
       // Speech to text (stt.ts): Whisper on Workers AI. Defaults are placeholders that need a decision (see wrangler.toml).
       stt: createStt({ ai: env.AI, model: env.STT_BASE_MODEL || "@cf/openai/whisper-large-v3-turbo", dailyLimit: Number(env.STT_DAILY_LIMIT) || 200, perLoginDailyLimit: Number(env.STT_PER_LOGIN_DAILY_LIMIT) || 20 }),
