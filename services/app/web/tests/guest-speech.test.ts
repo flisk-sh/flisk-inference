@@ -1,7 +1,7 @@
 // Speech without a key (src/guest-speech.ts). No test calls a real model.
 import { describe, expect, it } from "bun:test";
 import { d1GuestCounter } from "../src/guest";
-import { createGuestSpeech, type GuestSpeechOptions, wavSeconds } from "../src/guest-speech";
+import { createGuestSpeech, groqSpeech, type GuestSpeechOptions, wavSeconds } from "../src/guest-speech";
 import { d1 } from "./fixtures/guest-db";
 
 export function wav(seconds: number, rate = 16_000): Uint8Array {
@@ -65,12 +65,37 @@ describe("guest speech", () => {
   it("asks again when the model is slow or fails, and counts that for everybody only", async () => {
     let n = 0;
     const ai = { run: async () => { n++; if (n === 1) await new Promise((r) => setTimeout(r, 300)); if (n === 3) throw new Error("busy"); return { text: `try ${n}` }; } } as never;
-    const { speech, db } = setup({ ai, secondTryMs: 20 });
+    const { speech, db } = setup({ ai, tryAgainMs: [20] });
     expect(await (await speech.handle(post(wav(2)))).json()).toEqual({ text: "try 2", language: null });
     expect(await (await speech.handle(post(wav(2)))).json()).toEqual({ text: "try 4", language: null });
     const rows = db.sql.query("SELECT who, requests FROM guest_days ORDER BY requests").all() as Array<{ who: string; requests: number }>;
     expect(rows.map((x) => x.requests)).toEqual([4, 8]);
     expect(rows[1]?.who).toBe("speech:*");
+  });
+  it("tries a third time when the first two are slow, and no more", async () => {
+    let n = 0;
+    const ai = { run: async () => { const me = ++n; await new Promise((r) => setTimeout(r, me === 3 ? 1 : 300)); return { text: `try ${me}` }; } } as never;
+    expect(await (await setup({ ai, tryAgainMs: [10, 30] }).speech.handle(post(wav(1)))).json()).toEqual({ text: "try 3", language: null });
+    expect(n).toBe(3);
+    let bad = 0;
+    const down = { run: async () => { bad++; throw new Error("down"); } } as never;
+    expect((await setup({ ai: down, tryAgainMs: [10, 30] }).speech.handle(post(wav(1)))).status).toBe(502);
+    await new Promise((r) => setTimeout(r, 60));
+    expect(bad).toBe(3);
+  });
+  it("uses the fast provider when there is one, and Workers AI when that fails", async () => {
+    const calls: RequestInit[] = [];
+    const answer = (status: number, body: unknown) => groqSpeech("KEY", (async (_u: unknown, i: RequestInit) => { calls.push(i); return Response.json(body, { status }); }) as never);
+    const good = setup({ fast: answer(200, { text: " Open docs.new. ", segments: [{ no_speech_prob: 0.01 }] }) });
+    expect(await (await good.speech.handle(post(wav(1), {}, "?language=en"))).json()).toEqual({ text: "Open docs.new.", language: null });
+    expect(good.seen).toHaveLength(0);
+    expect((calls[0]!.body as FormData).get("language")).toBe("en");
+    expect((calls[0]!.body as FormData).get("model")).toBe("whisper-large-v3-turbo");
+    const noise = setup({ fast: answer(200, { text: "Thank you.", segments: [{ no_speech_prob: 0.9 }] }) });
+    expect(await (await noise.speech.handle(post(wav(1)))).json()).toEqual({ text: "", language: null });
+    const busy = setup({ fast: answer(429, { error: "KEY" }) });
+    expect(await (await busy.speech.handle(post(wav(1)))).json()).toEqual({ text: "Scroll down.", language: "en" });
+    expect(busy.seen).toHaveLength(1);
   });
   it("knows how long a WAV is", () => { expect(wavSeconds(wav(1.5))).toBe(1.5); expect(wavSeconds(new Uint8Array(10))).toBeNull(); });
 });

@@ -289,7 +289,8 @@ must work when first opened, such as Flisk Control and Flisk Browser. A web page
 - The sound is not stored or logged. A request with an `Origin` header is refused.
 - Counted in seconds of sound per UTC day, rounded up for each request: `GUEST_SPEECH_DAILY_SECONDS` for one visitor (2400) and
   `GUEST_SPEECH_TOTAL_SECONDS` for everybody (3600; `"0"` turns the route off). A second costs about 0.8 neurons.
-- When the model is slow or fails, it is asked once more. That counts for everybody, not for the visitor.
+- When the model is slow or fails, it is asked again, up to three times in all. That counts for everybody, not for the visitor.
+- With the optional secret `GROQ_API_KEY`, the sound goes to Whisper on Groq first, and to Workers AI when Groq is busy or slow.
 
 | Status | `error.code` |
 | --- | --- |
