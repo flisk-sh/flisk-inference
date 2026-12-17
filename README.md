@@ -10,7 +10,7 @@ See the [API contracts](docs/api-contracts.md) for request examples, response sh
 
 - **Landing page** with live model status, code samples (curl, Python, Node) and an honest results table.
 - **Console:** overview with a 30-day chart, API keys (shown once, stored as hashes), per-key usage, docs.
-- **API:** `POST /v1/chat/completions` and `GET /v1/models`, one model, 30 requests a minute per key (best-effort: counted in each Worker instance's memory, so the real limit can be higher when requests reach several instances), 1,024 output tokens, no streaming.
+- **API:** `POST /v1/chat/completions` and `GET /v1/models`, one model, 30 requests a minute per key (best-effort: counted in each Worker instance's memory, so the real limit can be higher when requests reach several instances), 1,024 output tokens, streaming (SSE) supported.
 - **Vision:** `POST /v1/chat/completions` takes one image and a question and answers in plain text (non-streaming), on Workers AI. The model name is `flisk-wolf-vision`. Its own daily limits, apart from the chat limits:
   - **Request:** the last `user` message has `content` as an array: one `{"type":"text","text":"..."}` part (optional, default "Describe this image.") and exactly one `{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}` part. PNG, JPEG or WebP only, detected by the data-URL type and the file's magic bytes. At most 3,000,000 decoded bytes. `max_tokens` up to 1,200 (default 600; a larger one is cut to 1,200).
   - **Response:** the usual chat-completions object. `choices[0].message.content` is the text, `model` is the Workers AI model that answered (`@cf/meta/llama-3.2-11b-vision-instruct`, or `@cf/google/gemma-4-26b-a4b-it` when the first gives an error or an empty answer).

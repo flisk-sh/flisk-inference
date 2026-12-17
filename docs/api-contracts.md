@@ -9,6 +9,26 @@ Examples below show the Worker routes and the configured defaults in
 these requests with mocked model responses. The live binding, model inputs,
 and model output quality are tracked in [#151](https://github.com/flisk-sh/flisk-inference/issues/151).
 
+## Chat completions
+
+`POST /v1/chat/completions` with `flisk-wolf` or `flisk-wolf-chat` accepts OpenAI-format `messages` and optional `stream: true`. Non-streaming requests return `200` JSON; streaming requests return `200` with `content-type: text/event-stream`, `chat.completion.chunk` JSON events, and `data: [DONE]`.
+
+<!-- contract: chat-stream-request -->
+```json
+{
+  "model": "flisk-wolf",
+  "stream": true,
+  "messages": [{ "role": "user", "content": "hi" }]
+}
+```
+
+| Status | Error body or type |
+| --- | --- |
+| 400 | `error.type: invalid_request_error` for unknown model or empty messages |
+| 401 | `error.code: unauthorized` and `error.type: invalid_request_error` |
+| 429 | `error.type: rate_limit_error` for per-minute or daily limits |
+| 502 | `error.type: upstream_error` when the upstream call fails |
+
 ## Structured choices
 
 `POST /v1/choices` takes a nonempty `state` of up to 1,000 characters
