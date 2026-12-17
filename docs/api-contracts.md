@@ -261,3 +261,21 @@ account-wide fallback budget defaults to 2,000 neurons per UTC day.
 ```json
 {"error":{"message":"the flisk-wolf-chat-lite daily budget is used up; it resets at 00:00 UTC"}}
 ```
+
+## Guest messages (no key)
+
+`POST /v1/guest/messages` takes the same body as `POST /v1/messages` (Anthropic Messages) and needs no key. It is for Flisk apps that
+must work when first opened, such as Flisk Control and Flisk Browser. A web page cannot use it: a request with an `Origin` header is refused.
+
+- Text only, 32 KB and 10 messages at most. Answers stop at 700 tokens. `stream` is ignored; the answer is always JSON.
+- Limits per UTC day: `GUEST_DAILY_LIMIT` for one visitor (40) and `GUEST_DAILY_REQUESTS` for everybody (400; `"0"` turns the route off).
+- `GUEST_DAILY_NEURONS` (2000) is its part of the Workers AI allowance. Past it, only the free OpenRouter models answer.
+- A visitor is counted by a keyed hash of the address that changes every day. The address itself is not stored.
+
+| Status | `error.message` |
+| --- | --- |
+| 400 | invalid JSON, no messages, too many messages, or a picture |
+| 403 | the request came from a web page |
+| 413 | `body too large` |
+| 429 | the per-minute limit, the visitor's daily limit, or everybody's daily limit |
+| 503 | `the free AI is busy; try again in a minute` |

@@ -12,6 +12,7 @@ import { agentUpstream } from "./anthropic";
 import { gatewayOverflow, openaiUpstream } from "./openai";
 import { imageOptions } from "./images";
 import { fallbackConfig } from "./fallback";
+import { createGuest, d1GuestCounter } from "./guest";
 import { createPortal } from "./portal";
 import { withSecurityHeaders } from "./security-headers";
 import { callEvents, sendTrace, type TraceEnv } from "./trace";
@@ -24,6 +25,7 @@ interface Env {
   CHOICES_BASE_MODEL?: string; CHOICES_DAILY_LIMIT?: string; // POST /v1/choices (choices.ts): its model and its own daily call cap
   GITHUB_CLIENT_ID?: string; GITHUB_CLIENT_SECRET?: string; SESSION_SECRET: string;
   AGENT_MODEL?: string; AGENT_BASE_MODEL?: string; AGENT_DAILY_LIMIT?: string; OPENROUTER_API_KEY?: string; AGENT_FALLBACK_MODEL?: string; // POST /v1/messages (Anthropic format)
+  GUEST_DAILY_LIMIT?: string; GUEST_DAILY_REQUESTS?: string; GUEST_DAILY_NEURONS?: string; // POST /v1/guest/messages, no key (guest.ts). GUEST_DAILY_REQUESTS unset or 0: off
   OPENAI_API_KEY?: string; OPENAI_MODEL?: string; OPENAI_DAILY_LIMIT?: string; // overflow on OpenAI when the free allowance is used up
   IMAGE_BASE_MODEL?: string; IMAGE_PER_LOGIN_DAILY_LIMIT?: string; IMAGE_DAILY_LIMIT?: string; // POST /v1/images/generate (FLUX.1 schnell), see images.ts
   OMNIROUTE_API_KEY?: string; OMNIROUTE_BASE_URL?: string; OMNIROUTE_MODEL?: string; OMNIROUTE_DAILY_LIMIT?: string; // or on an OmniRoute gateway (wins over OpenAI)
@@ -40,6 +42,7 @@ const RATES: Record<string, [number, number]> = {
   "@cf/qwen/qwen2.5-coder-32b-instruct": [0.06, 0.0909],
   "@cf/qwen/qwen3-30b-a3b-fp8": [0.004625, 0.030475],
   "@cf/qwen/qwen3.8-27b": [0.040909, 0.290909],
+  "@cf/mistralai/mistral-small-3.1-24b-instruct": [0.031876, 0.050488],
   // $0.30 and $1.00 per million tokens at $0.011 per 1,000 neurons. Paid Workers AI only: on the free plan a call fails.
   "@cf/thinkingmachines/inkling-2-small": [0.027273, 0.090909],
 };
@@ -99,6 +102,8 @@ function handle(req: Request, env: Env): Promise<Response> {
     // Vision: VISION_MODEL unset means flisk-wolf-vision; set to an empty string to turn it off. Its models are tried in order.
     const visionModel = env.VISION_MODEL ?? VISION_MODEL;
     const visionModels = (env.VISION_BASE_MODELS ?? "").split(",").map((m) => m.trim()).filter(Boolean);
+    const agentRun = env.AGENT_MODEL && env.AGENT_BASE_MODEL ? agentUpstream({ ai: env.AI, model: env.AGENT_BASE_MODEL, publicModel: env.AGENT_MODEL, fallback: env.OPENROUTER_API_KEY ? { key: env.OPENROUTER_API_KEY, model: (env.AGENT_FALLBACK_MODEL || "google/gemma-4-31b-it:free").split(",").map((m) => m.trim()).filter(Boolean) } : undefined }) : undefined;
+    const [guestIn, guestOut] = RATES[env.AGENT_BASE_MODEL ?? ""] ?? DEAREST;
     portal ??= createPortal({
       name: env.PORTAL_NAME ?? "Flisk Inference",
       publicUrl: env.PUBLIC_URL,
@@ -122,7 +127,9 @@ function handle(req: Request, env: Env): Promise<Response> {
         upstream: openaiUpstream({ key: gw?.key ?? env.OPENAI_API_KEY as string, model: gw?.model ?? (env.OPENAI_MODEL || "gpt-4o-mini"), publicModel: env.PUBLIC_MODEL, ...(gw ? { url: gw.url, tokenParam: gw.tokenParam } : {}),
           preludes: { [env.PUBLIC_MODEL]: parseModelfile(modelfile), ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: [] } : {}), ...(largeBase ? { [env.LARGE_MODEL as string]: [] } : {}) } }) } : undefined,
       ownProviders: { publicModel: env.PUBLIC_MODEL, preludes: { [env.PUBLIC_MODEL]: parseModelfile(modelfile), ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: [] } : {}), ...(largeBase ? { [env.LARGE_MODEL as string]: [] } : {}) } },
-      agent: env.AGENT_MODEL && env.AGENT_BASE_MODEL ? { run: agentUpstream({ ai: env.AI, model: env.AGENT_BASE_MODEL, publicModel: env.AGENT_MODEL, fallback: env.OPENROUTER_API_KEY ? { key: env.OPENROUTER_API_KEY, model: (env.AGENT_FALLBACK_MODEL || "google/gemma-4-31b-it:free").split(",").map((m) => m.trim()).filter(Boolean) } : undefined }), dailyLimit: Number(env.AGENT_DAILY_LIMIT) || 500, maxBody: 8 * 1024 * 1024 } : undefined,
+      agent: agentRun ? { run: agentRun, dailyLimit: Number(env.AGENT_DAILY_LIMIT) || 500, maxBody: 8 * 1024 * 1024 } : undefined,
+      guest: agentRun && Number(env.GUEST_DAILY_REQUESTS) > 0 ? createGuest({ run: agentRun, counter: d1GuestCounter(env.DB), secret: () => env.SESSION_SECRET, dailyLimit: Number(env.GUEST_DAILY_LIMIT) || 40, totalLimit: Number(env.GUEST_DAILY_REQUESTS),
+        dailyNeurons: Number(env.GUEST_DAILY_NEURONS) || 2000, perInputToken: guestIn, perOutputToken: guestOut }) : undefined,
       images: imageOptions(env),
       // Speech to text (stt.ts): Whisper on Workers AI. Defaults are placeholders that need a decision (see wrangler.toml).
       stt: createStt({ ai: env.AI, model: env.STT_BASE_MODEL || "@cf/openai/whisper-large-v3-turbo", dailyLimit: Number(env.STT_DAILY_LIMIT) || 200, perLoginDailyLimit: Number(env.STT_PER_LOGIN_DAILY_LIMIT) || 20 }),

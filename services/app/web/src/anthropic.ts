@@ -124,13 +124,15 @@ export const anthropicError = (status: number, message: string, type = "invalid_
  *  fails (its free daily allowance is used up, error 4006) the same request goes to OpenRouter, which takes the OpenAI body as it is. */
 export function agentUpstream(opts: { ai: AiBinding; model: string; publicModel: string; maxTokens?: number; fallback?: { key: string; model: string | string[]; url?: string; fetchImpl?: typeof fetch } }) {
   const cap = opts.maxTokens ?? 4096;
-  return async (anthropicBody: Json, signal?: AbortSignal): Promise<{ ok: true; message: Json; usage: { prompt_tokens: number; completion_tokens: number } } | { ok: false; status: number; message: string }> => {
+  return async (anthropicBody: Json, signal?: AbortSignal, how: { backupOnly?: boolean } = {}): Promise<{ ok: true; message: Json; backup: boolean; usage: { prompt_tokens: number; completion_tokens: number } } | { ok: false; status: number; message: string }> => {
     const input = anthropicToOpenAI(anthropicBody, cap);
     if (!(input.messages as unknown[]).length) return { ok: false, status: 400, message: "messages must not be empty" };
     let res: OaiResult | undefined;
     let failure = "";
-    try { res = (await opts.ai.run(opts.model, input)) as OaiResult; }
+    if (how.backupOnly) failure = "budget used up"; // guest.ts: its part of the free allowance is spent
+    else try { res = (await opts.ai.run(opts.model, input)) as OaiResult; }
     catch (e) { failure = (e as Error).message; }
+    const backup = !res;
     if (!res && opts.fallback) {
       // Free models are often rate-limited upstream (429): try the next one. A provider's error body is never passed on: it can name the key.
       for (const model of ([] as string[]).concat(opts.fallback.model)) {
@@ -148,6 +150,6 @@ export function agentUpstream(opts: { ai: AiBinding; model: string; publicModel:
     if (!res) return { ok: false, status: 502, message: `model call failed: ${failure}` };
     const message = openAIToAnthropic(res, opts.publicModel);
     const u = message.usage as { input_tokens: number; output_tokens: number };
-    return { ok: true, message, usage: { prompt_tokens: u.input_tokens, completion_tokens: u.output_tokens } };
+    return { ok: true, message, backup, usage: { prompt_tokens: u.input_tokens, completion_tokens: u.output_tokens } };
   };
 }
