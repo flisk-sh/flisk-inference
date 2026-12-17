@@ -182,7 +182,7 @@ main header h1{font-size:28px}
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
-<div id="root"><div class="wrap"><main>
+<div id="root"><div class="wrap"><main id="main">
 <div class="hero"><div><h1>A free AI model for your apps.</h1><p class="lead">Get a free key in one minute and call the model from any app, script or chatbot. It speaks the OpenAI API, so your existing code works. Free tier, limited capacity.</p></div></div>
 <section class="block" id="demos"><h2>See it work</h2><p class="sub">Five real runs: write a file, a one-shot job, fix a rejected file, ask the docs, and suggest fixes in CI.</p></section>
 <section class="block" id="api"><h2>Call it from anywhere</h2><p class="sub">Create a key, then point any OpenAI-compatible client at this address.</p></section>
@@ -485,7 +485,8 @@ function landing(){
    langPick(),
    h("button",{class:"theme","aria-label":"Toggle theme",onclick:toggleTheme,html:SVG.moon}),
    h("a",{class:"btn sm primary",href:"?section=keys"},me?"Console":"Sign in"))),
-  h("div",{class:"hero"},
+  h("main",{id:"main"},
+   h("div",{class:"hero"},
    h("div",{},h("span",{class:"pill"},h("i",{class:"dot "+(status?(ok?"ok":"bad"):"")}),status?(ok?"Model online":"Model offline right now"):"Checking status"),
     h("h1",{},"A free AI model for your apps."),
     h("p",{class:"lead"},"Get a free key in one minute and call the model from any app, script or chatbot. It speaks the OpenAI API, so your existing code works. Free tier, limited capacity."),
@@ -507,7 +508,7 @@ function landing(){
    h("p",{class:"sub"},"Every answer is graded by Flisk's own rules (the CLI validator plus Flisk's published service.json schema, re-graded 10 Nov 2026), on 62 machine-written requests and 29 written by hand in casual wording (the fair test). On casual wording our models match Claude, which had no Flisk docs, and do not beat it. The hosted free tier runs Qwen2.5-Coder 32B with the same rules, not scored yet."),
    h("div",{class:"card",style:"padding:6px 10px;overflow:auto"},h("table",{},h("thead",{},h("tr",{},h("th",{},"Model"),h("th",{},"Kind"),h("th",{class:"num"},"Machine-written (62)"),h("th",{class:"num"},"Natural wording (29)"))),
     h("tbody",{},...RESULTS.map(([n,k,p,mine])=>h("tr",{class:n.includes("trained")?"hl":""},h("td",{},n),h("td",{style:"color:var(--mut)"},k),h("td",{class:"num"},p+" / 62"),h("td",{class:"num"},mine+" / 29")))))),
-   h("p",{style:"margin-top:14px"},h("a",{class:"btn sm",href:"https://github.com/flisk-sh/flisk-model#results"},"Read the full test and results"))),
+   h("p",{style:"margin-top:14px"},h("a",{class:"btn sm",href:"https://github.com/flisk-sh/flisk-model#results"},"Read the full test and results")))),
   h("footer",{},"Flisk Inference · free tier · ",h("a",{href:"https://github.com/flisk-sh/flisk-inference"},"open source (MIT)")))}
 
 /* ---------- console ---------- */
