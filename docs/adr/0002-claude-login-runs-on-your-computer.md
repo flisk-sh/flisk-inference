@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-12-06
 ---
-> Amended by [0003](0003-code-uses-the-local-bridge.md): an explicit `--allow-origin` flag lets a local server (Flisk Code) call the bridge. The default below is unchanged.
+> Amended by [0005](0005-code-uses-the-local-bridge.md): an explicit `--allow-origin` flag lets a local server (Flisk Code) call the bridge. The default below is unchanged.
 
 # 0002. The Claude login runs on your own computer, for named people only
 
