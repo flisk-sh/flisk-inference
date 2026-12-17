@@ -43,7 +43,8 @@ export function d1DrawCounter(db: D1): DrawCounter {
         await db.prepare("UPDATE image_draws SET n = n - 1 WHERE day = ? AND scope = ?").bind(day, who).run(); // refused: give the login slot back
         return "all";
       }
-      await db.prepare("DELETE FROM image_draws WHERE day < ?").bind(new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)).run();
+      // Counted back from `day`, not from the real clock: the caller decides what today is.
+      await db.prepare("DELETE FROM image_draws WHERE day < ?").bind(new Date(Date.parse(day) - 7 * 864e5).toISOString().slice(0, 10)).run();
       return "ok";
     },
   };
