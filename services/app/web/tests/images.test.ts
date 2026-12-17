@@ -220,6 +220,18 @@ describe("POST /v1/images/generate", () => {
     expect((await draw(portal, key, { prompt: "p", login: "c" })).status).toBe(200);
   });
 
+  it("the cleanup keeps 7 days before the given day, whatever the real date is", async () => {
+    for (const [today, kept, gone] of [["2020-01-10", "2020-01-03", "2020-01-02"], ["2090-01-10", "2090-01-03", "2090-01-02"]]) {
+      const db = new Database(":memory:");
+      db.run(migration("0007_image_draws.sql"));
+      for (const day of [kept, gone]) db.query("INSERT INTO image_draws (day, scope, n) VALUES (?, 'all', 1)").run(day);
+      const counter = d1DrawCounter(sqliteD1(db));
+      expect(await counter.claim(today, "a", 1, 5)).toBe("ok");
+      expect(await counter.claim(today, "a", 1, 5)).toBe("login");
+      expect(db.query("SELECT DISTINCT day FROM image_draws ORDER BY day").all()).toEqual([{ day: kept }, { day: today }]);
+    }
+  });
+
   it("a model result that is not JPEG is never returned as 200", async () => {
     const portal = make({ run: async () => ({ image: PNG }) });
     const key = await newKey(portal, await login(portal));
