@@ -14,8 +14,8 @@ const MAX_MESSAGES = 10;
 const PER_MINUTE = 20;
 
 export interface GuestCounter {
-  /** Adds one request for `who` and returns the new count, with the neurons spent so far that day. */
-  take(who: string, day: string): Promise<{ requests: number; neurons: number }>;
+  /** Adds one request for `who` (or `amount`: guest-speech.ts counts seconds) and returns the new count, with the neurons spent so far that day. */
+  take(who: string, day: string, amount?: number): Promise<{ requests: number; neurons: number }>;
   spend(day: string, neurons: number): Promise<void>;
 }
 export interface GuestOptions {
@@ -33,6 +33,10 @@ export function guestAddress(ip: string): string {
   const all = tail === undefined ? a : [...a, ...Array<string>(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b];
   return all.slice(0, 4).map((h) => h.replace(/^0+(?=.)/, "")).join(":");
 }
+
+/** Who is asking, as a keyed hash that changes every day. The address is never stored. */
+export const guestVisitor = (secret: string, day: string, req: Request) =>
+  createHmac("sha256", secret).update(`guest:${day}:${guestAddress(req.headers.get("cf-connecting-ip") ?? "")}`).digest("base64url").slice(0, 22);
 
 const hasPicture = (body: Json) => JSON.stringify(body.messages ?? []).includes('"type":"image"');
 
@@ -52,7 +56,7 @@ export function createGuest(opts: GuestOptions) {
 
       const at = now();
       const day = new Date(at).toISOString().slice(0, 10);
-      const who = createHmac("sha256", opts.secret()).update(`guest:${day}:${guestAddress(req.headers.get("cf-connecting-ip") ?? "")}`).digest("base64url").slice(0, 22);
+      const who = guestVisitor(opts.secret(), day, req);
       const last = (recent.get(who) ?? []).filter((t) => at - t < 60_000);
       if (last.length >= PER_MINUTE) return anthropicError(429, `rate limit: ${PER_MINUTE} requests per minute`, "rate_limit_error");
       if (recent.size > 5000) recent.clear();
@@ -74,11 +78,11 @@ export function createGuest(opts: GuestOptions) {
 
 export function d1GuestCounter(db: D1): GuestCounter {
   return {
-    async take(who, day) {
-      const row = await db.prepare("INSERT INTO guest_days (who, day, requests) VALUES (?, ?, 1) ON CONFLICT(who, day) DO UPDATE SET requests = requests + 1 RETURNING requests, neurons").bind(who, day).first<{ requests: number; neurons: number }>();
+    async take(who, day, amount = 1) {
+      const row = await db.prepare("INSERT INTO guest_days (who, day, requests) VALUES (?, ?, ?) ON CONFLICT(who, day) DO UPDATE SET requests = requests + excluded.requests RETURNING requests, neurons").bind(who, day, amount).first<{ requests: number; neurons: number }>();
       if (!row) throw new Error("guest counter returned nothing");
       // The first request of a day clears old rows.
-      if (who === "*" && row.requests === 1) await db.prepare("DELETE FROM guest_days WHERE day < ?").bind(new Date(Date.parse(day) - 7 * 864e5).toISOString().slice(0, 10)).run();
+      if (who.endsWith("*") && row.requests === amount) await db.prepare("DELETE FROM guest_days WHERE day < ?").bind(new Date(Date.parse(day) - 7 * 864e5).toISOString().slice(0, 10)).run();
       return { requests: row.requests, neurons: Number(row.neurons) };
     },
     async spend(day, neurons) { await db.prepare("UPDATE guest_days SET neurons = neurons + ? WHERE who = '*' AND day = ?").bind(neurons, day).run(); },

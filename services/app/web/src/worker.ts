@@ -13,6 +13,7 @@ import { gatewayOverflow, openaiUpstream } from "./openai";
 import { imageOptions } from "./images";
 import { fallbackConfig } from "./fallback";
 import { createGuest, d1GuestCounter } from "./guest";
+import { createGuestSpeech } from "./guest-speech";
 import { createPortal } from "./portal";
 import { withSecurityHeaders } from "./security-headers";
 import { callEvents, sendTrace, type TraceEnv } from "./trace";
@@ -25,7 +26,7 @@ interface Env {
   CHOICES_BASE_MODEL?: string; CHOICES_DAILY_LIMIT?: string; // POST /v1/choices (choices.ts): its model and its own daily call cap
   GITHUB_CLIENT_ID?: string; GITHUB_CLIENT_SECRET?: string; SESSION_SECRET: string;
   AGENT_MODEL?: string; AGENT_BASE_MODEL?: string; AGENT_DAILY_LIMIT?: string; OPENROUTER_API_KEY?: string; AGENT_FALLBACK_MODEL?: string; // POST /v1/messages (Anthropic format)
-  GUEST_DAILY_LIMIT?: string; GUEST_DAILY_REQUESTS?: string; GUEST_DAILY_NEURONS?: string; // POST /v1/guest/messages, no key (guest.ts). GUEST_DAILY_REQUESTS unset or 0: off
+  GUEST_DAILY_LIMIT?: string; GUEST_DAILY_REQUESTS?: string; GUEST_DAILY_NEURONS?: string; GUEST_SPEECH_DAILY_SECONDS?: string; GUEST_SPEECH_TOTAL_SECONDS?: string; // POST /v1/guest/messages, no key (guest.ts). GUEST_DAILY_REQUESTS unset or 0: off
   OPENAI_API_KEY?: string; OPENAI_MODEL?: string; OPENAI_DAILY_LIMIT?: string; // overflow on OpenAI when the free allowance is used up
   IMAGE_BASE_MODEL?: string; IMAGE_PER_LOGIN_DAILY_LIMIT?: string; IMAGE_DAILY_LIMIT?: string; // POST /v1/images/generate (FLUX.1 schnell), see images.ts
   OMNIROUTE_API_KEY?: string; OMNIROUTE_BASE_URL?: string; OMNIROUTE_MODEL?: string; OMNIROUTE_DAILY_LIMIT?: string; // or on an OmniRoute gateway (wins over OpenAI)
@@ -130,6 +131,8 @@ function handle(req: Request, env: Env): Promise<Response> {
       agent: agentRun ? { run: agentRun, dailyLimit: Number(env.AGENT_DAILY_LIMIT) || 500, maxBody: 8 * 1024 * 1024 } : undefined,
       guest: agentRun && Number(env.GUEST_DAILY_REQUESTS) > 0 ? createGuest({ run: agentRun, counter: d1GuestCounter(env.DB), secret: () => env.SESSION_SECRET, dailyLimit: Number(env.GUEST_DAILY_LIMIT) || 40, totalLimit: Number(env.GUEST_DAILY_REQUESTS),
         dailyNeurons: Number(env.GUEST_DAILY_NEURONS) || 2000, perInputToken: guestIn, perOutputToken: guestOut }) : undefined,
+      guestSpeech: Number(env.GUEST_SPEECH_TOTAL_SECONDS) > 0 ? createGuestSpeech({ ai: env.AI, model: env.STT_BASE_MODEL || "@cf/openai/whisper-large-v3-turbo", counter: d1GuestCounter(env.DB), secret: () => env.SESSION_SECRET,
+        dailySeconds: Number(env.GUEST_SPEECH_DAILY_SECONDS) || 300, totalSeconds: Number(env.GUEST_SPEECH_TOTAL_SECONDS) }) : undefined,
       images: imageOptions(env),
       // Speech to text (stt.ts): Whisper on Workers AI. Defaults are placeholders that need a decision (see wrangler.toml).
       stt: createStt({ ai: env.AI, model: env.STT_BASE_MODEL || "@cf/openai/whisper-large-v3-turbo", dailyLimit: Number(env.STT_DAILY_LIMIT) || 200, perLoginDailyLimit: Number(env.STT_PER_LOGIN_DAILY_LIMIT) || 20 }),
