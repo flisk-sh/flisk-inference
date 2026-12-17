@@ -46,3 +46,31 @@ describe("llms.txt", () => {
 		expect(body).toContain(`[Home](${BASE}/)`);
 	});
 });
+
+describe("zh landing cache", () => {
+	it("sends cache-control and etag on /zh/ and answers If-None-Match with 304 (#173)", async () => {
+		const res = await get("/zh/");
+		expect(res.status).toBe(200);
+		expect(res.headers.get("cache-control")).toBe("public, max-age=300");
+		expect(res.headers.get("content-language")).toBe("zh-Hans");
+		const etag = res.headers.get("etag");
+		expect(etag).toBeTruthy();
+
+		const notModified = await make().fetch(
+			new Request(BASE + "/zh/", { headers: { "if-none-match": etag as string } }),
+		);
+		expect(notModified.status).toBe(304);
+		expect(await notModified.text()).toBe("");
+
+		const wildcard = await make().fetch(
+			new Request(BASE + "/zh/", { headers: { "if-none-match": "*" } }),
+		);
+		expect(wildcard.status).toBe(304);
+
+		const head = await make().fetch(new Request(BASE + "/zh/", { method: "HEAD" }));
+		expect(head.status).toBe(200);
+		expect(head.headers.get("etag")).toBe(etag);
+		expect(head.headers.get("cache-control")).toBe("public, max-age=300");
+		expect(await head.text()).toBe("");
+	});
+});

@@ -273,18 +273,24 @@ export function createPortal(opts: PortalOptions) {
       target.search = url.search;
       return bodyFor(new Response(null, { status: 301, headers: { location: target.href } }));
     }
-    if (read && path === "/zh/")
-      return bodyFor(new Response(zhPage(await opts.indexHtml(), opts.publicUrl), { headers: { "content-type": "text/html; charset=utf-8", "content-language": "zh-Hans" } }));
-    if (read && path === "/") {
-      const html = await opts.indexHtml();
+    const cachedHtml = (html: string, extraHeaders: Record<string, string> = {}) => {
       const tag = `"${sha(html)}"`;
-      const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", etag: `W/${tag}` };
+      const headers = {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=300",
+        etag: `W/${tag}`,
+        ...extraHeaders,
+      };
       const matches = req.headers.get("if-none-match")?.split(",").some((value) => {
         const candidate = value.trim();
         return candidate === "*" || candidate.replace(/^W\//, "") === tag;
       });
       return new Response(matches || req.method === "HEAD" ? null : html, { status: matches ? 304 : 200, headers });
-    }
+    };
+    if (read && path === "/zh/")
+      return cachedHtml(zhPage(await opts.indexHtml(), opts.publicUrl), { "content-language": "zh-Hans" });
+    if (read && path === "/")
+      return cachedHtml(await opts.indexHtml());
     // The model picker: a small page that other *.flisk.si sites put in an iframe (frame-ancestors below), and the script that does it.
     if (read && opts.ownProviders && path === "/picker")
       return bodyFor(new Response(pickerHtml(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store",
