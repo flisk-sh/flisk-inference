@@ -3,6 +3,7 @@
 // Storage, the model call and the page are passed in, so the same code runs under Bun (files + Ollama, src/index.ts)
 // and on Cloudflare (D1 + Workers AI, src/worker.ts).
 import { GUEST_PATH } from "./guest";
+import { GUEST_SPEECH_PATH } from "./guest-speech";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { llmsTxt } from "./llms";
 import { openaiUpstream } from "./openai";
@@ -63,6 +64,8 @@ export interface PortalOptions {
   fallback?: { publicModel: string; upstream: (path: string, init: RequestInit) => Promise<Response>; dailyLimit: number; dailyNeurons: number; perInputToken: number; perOutputToken: number; maxOutputTokens: number };
   // POST /v1/guest/messages (guest.ts): the agent model without a key, with its own limits. Missing: that path asks for a key like any other.
   guest?: { handle(req: Request): Promise<Response> };
+  // POST /v1/guest/transcribe (guest-speech.ts): speech to text without a key, with its own limits. Missing: the same.
+  guestSpeech?: { handle(req: Request): Promise<Response> };
   ratePerMinute?: number;             // per API key
   maxActiveKeys?: number;             // per user
   allowedLogins?: string[];           // only these GitHub logins may sign in (case-insensitive); empty or missing: anyone
@@ -418,6 +421,7 @@ export function createPortal(opts: PortalOptions) {
     // ---- /v1/*: API-key auth, metered, forwarded to the upstream
     if (path.startsWith("/v1/")) {
       if (opts.guest && path === GUEST_PATH) return opts.guest.handle(req);
+      if (opts.guestSpeech && path === GUEST_SPEECH_PATH) return opts.guestSpeech.handle(req);
       // Opt-in: a POST that accepts cogito frames gets them (stream is forced on, the SSE events are re-framed). Everyone else is unchanged.
       const co = req.method === "POST" && path === "/v1/chat/completions" && wantsCogito(req);
       const sendStream = (s: ReadableStream<Uint8Array>) => co ? new Response(cogitoFrames(s, cogitoLevel(req)), { headers: COGITO_HEADERS }) : new Response(s, { headers: SSE_HEADERS });
