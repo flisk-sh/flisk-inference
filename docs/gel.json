@@ -36,7 +36,8 @@
     "legal-pages": "report",
     "repeat-fix": "report",
     "crawl-trap": "report",
-    "agent-surface": "report"
+    "agent-surface": "report",
+    "mcp-server": "report"
   },
   "five_second": {
     "pages": [],
