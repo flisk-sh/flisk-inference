@@ -40,7 +40,14 @@
     "mcp-server": "report",
     "os-command-path": "report",
     "js-regex-backtracking": "report",
-    "directory-policy": "report"
+    "directory-policy": "report",
+    "conflict-markers": "report",
+    "docker-hardening": "report",
+    "workflow-global-install": "report",
+    "workflow-job-permissions": "report",
+    "bidi-chars": "report",
+    "html-sanitization": "report",
+    "privacy-page": "report"
   },
   "five_second": {
     "pages": [],
