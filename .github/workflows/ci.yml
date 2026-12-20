@@ -33,7 +33,7 @@ jobs:
       - name: Package metadata
         working-directory: .
         run: node scripts/check-package-metadata.mjs
-      - run: bun install
+      - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun test
       - name: Root smoke tests
