@@ -48,7 +48,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bunx wrangler@4 d1 migrations apply flisk-inference --remote
       - name: Deploy, check the live site and roll back if broken
-        uses: flisk-sh/.github/actions/safe-deploy@main
+        uses: flisk-sh/.github/actions/safe-deploy@72b0d873614fe6a918f9e5b9025a7320661fd190 # main
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
