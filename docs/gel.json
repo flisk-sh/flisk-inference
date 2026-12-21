@@ -61,13 +61,13 @@
   "five_second": {
     "pages": [],
     "rendered": {
-      "result": "bench/five-second.json",
+      "result": "docs/bench/five-second.json",
       "max_age_days": 30
     }
   },
   "next_cta": {
     "rendered": {
-      "result": "bench/five-second.json"
+      "result": "docs/bench/five-second.json"
     }
   },
   "north_star": {
