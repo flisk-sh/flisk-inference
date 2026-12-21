@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Flisk Inference: a free AI model API, no card"><meta name="twitter:image" content="https://inference.flisk.si/og.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" integrity="sha384-F/bZzf7p3Joyp5psL90p/p89AZJsndkSoGwRpXcZhleCWhd8SnRuoYo4d0yirjJp" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" integrity="sha384-F/bZzf7p3Joyp5psL90p/p89AZJsndkSoGwRpXcZhleCWhd8SnRuoYo4d0yirjJp" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <script defer data-domain="inference.flisk.si" src="https://flisk.sh/a.js"></script><script src="https://flisk.si/assets/bar.js" data-product="Inference" data-icon="flisk-inference" data-accent="#22c55e" data-siblings="Cilytics,Ranker" data-text="Free inference for agents and apps." defer></script>
 <style>
@@ -332,13 +332,14 @@ const LANG_NAMES={javascript:"JavaScript",python:"Python",bash:"Shell",yaml:"YAM
 // A block with no language says what it is by its shape: a JSON value, a script with a shebang, or a terminal session.
 function guessLang(text){const t=text.trim();if(/^[{[]/.test(t)){try{JSON.parse(t);return "json"}catch{}}
  if(/^#!.*\b(ba)?sh\b/.test(t))return "bash";if(/^\$ /.test(t))return "console";return null}
+let hlMissed=false; // a code block was drawn as plain text before the deferred highlight.js arrived
 const esc=t=>t.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"})[c]);
 const hl=(text,lang)=>window.hljs&&hljs.getLanguage(lang)?hljs.highlight(text,{language:lang,ignoreIllegals:true}).value:esc(text);
 // Terminal: the command after "$ " is shell, the rest is output.
 const hlConsole=text=>text.split("\n").map(l=>l.startsWith("$ ")?'<span class="hljs-meta">$ </span>'+hl(l.slice(2),"bash"):esc(l)).join("\n");
 function codeBlock(text,label,lang){const pre=h("pre"),code=h("code");lang=lang||guessLang(text);
  if(lang==="console"){code.innerHTML=hlConsole(text);code.className="hljs language-console"}
- else if(lang&&window.hljs&&hljs.getLanguage(lang)){code.innerHTML=hl(text,lang);code.className="hljs language-"+lang}else code.textContent=text;
+ else if(lang&&window.hljs&&hljs.getLanguage(lang)){code.innerHTML=hl(text,lang);code.className="hljs language-"+lang}else{if(lang&&!window.hljs)hlMissed=true;code.textContent=text}
  pre.append(code);
  return h("div",{class:"code"},h("button",{class:"btn sm copy",onclick:()=>copy(text),"aria-label":"Copy code"},"Copy"),label?h("div",{class:"bar"},h("i"),h("i"),h("i"),lang&&LANG_NAMES[lang]?h("span",{class:"lang"},LANG_NAMES[lang]):null):null,pre)}
 const ASK="Write a Flisk service.json for an HTTP API called orders-api in the shop stack on port 4000 that depends on postgres.";
@@ -577,6 +578,8 @@ async function route(){
  if(!me&&!["docs","usecases","integrations"].includes(section)){root.append(shell(section,"Sign in",loginView()));return}
  const [title,view]=VIEWS[section];root.append(shell(section,title,h("div",{class:"empty"},"Loading…")));
  try{const body=await view();$(".content",root).replaceChildren(...(cfg.beta&&section==="overview"?[betaNote()]:[]),body)}catch(e){$(".content",root).replaceChildren(h("div",{class:"card empty"},h("b",{},"Something went wrong"),e.message))}}
+// highlight.js is deferred so it never blocks first paint; if it lands after a code block was drawn, draw the page again once.
+addEventListener("load",()=>{if(hlMissed&&window.hljs){hlMissed=false;route()}});
 (async()=>{theme();
  try{cfg=await (await fetch("/api/config")).json()}catch{}
  document.title=cfg.name||"Flisk Inference";
