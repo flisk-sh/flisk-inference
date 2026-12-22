@@ -18,6 +18,10 @@ See the [API contracts](docs/api-contracts.md) for request examples, response sh
   - **Config** (`wrangler.toml`): `VISION_MODEL` (default `flisk-wolf-vision`; empty turns vision off), `VISION_BASE_MODELS` (the two models above, in order), `VISION_DAILY_LIMIT` per key a day (default 10), `VISION_DAILY_REQUESTS` for all keys a day (default 50). The defaults are guesses. Counters: migration `0008_vision.sql`. A picture is not counted in the chat limits, and chat is not counted in these.
   - The model inputs (`src/vision.ts`, `visionInput`) are not verified against the live Workers AI binding; a mismatch is fixed there.
 - **Images:** `POST /v1/images/generate` (FLUX.1 schnell), with its own daily caps: see [Image generation](#image-generation).
+- **Free backup for chat:** when the account's Workers AI allowance (10,000 neurons a day, shared with other Flisk apps), `DAILY_LIMIT` or `DAILY_NEURONS` is used up, `/v1/chat/completions` runs on the free OpenRouter models in `AGENT_FALLBACK_MODEL`, tried in order (`src/backup.ts`).
+  - Needs the secret `OPENROUTER_API_KEY`. `BACKUP_DAILY_LIMIT` is the extra requests a day for all keys (default 100). A paid overflow (OmniRoute or OpenAI) wins when it is set.
+  - The answer keeps the public model name, but another model wrote it, and the prompt goes to OpenRouter and the provider of that model.
+  - `/api/status` is `ok` past the allowance only while OpenRouter accepts the key and the last real backup call was answered.
 - **Safe by default:** GitHub sign-in limited to an allowlist, a signed session cookie, cross-origin writes refused, rate limits, a body size cap. 25 tests.
 
 ## Image generation

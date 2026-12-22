@@ -576,7 +576,14 @@ export function createPortal(opts: PortalOptions) {
       }
       if (spill) price = undefined; // the overflow upstream costs no Workers AI neurons
       const upstreamFn = spill && opts.overflow ? opts.overflow.upstream : upstream;
-      const callUpstream = () => upstreamFn(path, { method: req.method, headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(120_000) });
+      const callUpstream = async () => {
+        const init = () => ({ method: req.method, headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(120_000) });
+        const first = await upstreamFn(path, init());
+        // Other Workers share the account's allowance, so it can run out while this portal's own budget still has room.
+        if (first.status !== 429 || spill || !canSpill || !opts.overflow || req.method !== "POST") return first;
+        price = undefined;
+        return opts.overflow.upstream(path, init());
+      };
       const finish = async (up: Response, sendStream: (s: ReadableStream<Uint8Array>) => Response): Promise<Response> => {
       const spent = (u: { prompt_tokens?: number; completion_tokens?: number } | undefined) => (price ? (u?.prompt_tokens ?? 0) * price.perInputToken + (u?.completion_tokens ?? 0) * price.perOutputToken : 0);
       if (up.ok && up.body && (up.headers.get("content-type") ?? "").includes("text/event-stream")) {

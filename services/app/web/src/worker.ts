@@ -9,6 +9,7 @@ import { catalogResponse } from "./catalog";
 import { createStt } from "./stt";
 import { CHOICES_DEFAULT_DAILY_LIMIT, CHOICES_DEFAULT_MODEL } from "./choices";
 import { agentUpstream } from "./anthropic";
+import { freeBackup, modelList, withBackup } from "./backup";
 import { gatewayOverflow, openaiUpstream } from "./openai";
 import { imageOptions } from "./images";
 import { fallbackConfig } from "./fallback";
@@ -26,7 +27,7 @@ interface Env {
   CHOICES_BASE_MODEL?: string; CHOICES_DAILY_LIMIT?: string; // POST /v1/choices (choices.ts): its model and its own daily call cap
   GITHUB_CLIENT_ID?: string; GITHUB_CLIENT_SECRET?: string; SESSION_SECRET: string;
   LOGIN_PUBLIC_KEY?: string; LOGIN_ORIGIN?: string; // set: people sign in through login.flisk.si (src/flisk-session.js); the GITHUB_* pair is then not used
-  AGENT_MODEL?: string; AGENT_BASE_MODEL?: string; AGENT_DAILY_LIMIT?: string; OPENROUTER_API_KEY?: string; AGENT_FALLBACK_MODEL?: string; // POST /v1/messages (Anthropic format)
+  AGENT_MODEL?: string; AGENT_BASE_MODEL?: string; AGENT_DAILY_LIMIT?: string; OPENROUTER_API_KEY?: string; AGENT_FALLBACK_MODEL?: string; BACKUP_DAILY_LIMIT?: string; // POST /v1/messages (Anthropic format)
   GUEST_DAILY_LIMIT?: string; GUEST_DAILY_REQUESTS?: string; GUEST_DAILY_NEURONS?: string; GUEST_SPEECH_DAILY_SECONDS?: string; GUEST_SPEECH_TOTAL_SECONDS?: string; // POST /v1/guest/messages, no key (guest.ts). GUEST_DAILY_REQUESTS unset or 0: off
   OPENAI_API_KEY?: string; OPENAI_MODEL?: string; OPENAI_DAILY_LIMIT?: string; // overflow on OpenAI when the free allowance is used up
   IMAGE_BASE_MODEL?: string; IMAGE_PER_LOGIN_DAILY_LIMIT?: string; IMAGE_DAILY_LIMIT?: string; // POST /v1/images/generate (FLUX.1 schnell), see images.ts
@@ -105,8 +106,11 @@ function handle(req: Request, env: Env): Promise<Response> {
     // Vision: VISION_MODEL unset means flisk-wolf-vision; set to an empty string to turn it off. Its models are tried in order.
     const visionModel = env.VISION_MODEL ?? VISION_MODEL;
     const visionModels = (env.VISION_BASE_MODELS ?? "").split(",").map((m) => m.trim()).filter(Boolean);
-    const agentRun = env.AGENT_MODEL && env.AGENT_BASE_MODEL ? agentUpstream({ ai: env.AI, model: env.AGENT_BASE_MODEL, publicModel: env.AGENT_MODEL, fallback: env.OPENROUTER_API_KEY ? { key: env.OPENROUTER_API_KEY, model: (env.AGENT_FALLBACK_MODEL || "google/gemma-4-31b-it:free").split(",").map((m) => m.trim()).filter(Boolean) } : undefined }) : undefined;
+    const agentRun = env.AGENT_MODEL && env.AGENT_BASE_MODEL ? agentUpstream({ ai: env.AI, model: env.AGENT_BASE_MODEL, publicModel: env.AGENT_MODEL, fallback: env.OPENROUTER_API_KEY ? { key: env.OPENROUTER_API_KEY, model: modelList(env.AGENT_FALLBACK_MODEL) } : undefined }) : undefined;
     const [guestIn, guestOut] = RATES[env.AGENT_BASE_MODEL ?? ""] ?? DEAREST;
+    // Past the free allowance, chat runs on the same free OpenRouter models as /v1/messages (backup.ts), unless a paid overflow is set.
+    const preludes = { [env.PUBLIC_MODEL]: parseModelfile(modelfile), ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: [] } : {}), ...(largeBase ? { [env.LARGE_MODEL as string]: [] } : {}), ...(fallback ? { [fallback.publicModel]: [] } : {}) };
+    const backup = env.OPENROUTER_API_KEY ? freeBackup({ key: env.OPENROUTER_API_KEY, models: modelList(env.AGENT_FALLBACK_MODEL), publicModel: env.PUBLIC_MODEL, preludes, maxTokens: CHAT_MAX_TOKENS }) : undefined;
     portal ??= createPortal({
       name: env.PORTAL_NAME ?? "Flisk Inference",
       publicUrl: env.PUBLIC_URL,
@@ -115,7 +119,7 @@ function handle(req: Request, env: Env): Promise<Response> {
         overrides: { ...(env.CHAT_MODEL && chatBase ? { [env.CHAT_MODEL]: { model: chatBase, systemSuffix: chatBase.includes("qwen3-30b") ? "\n/no_think" : undefined, reasoningEffort: chatBase.includes("qwen3.8") ? "low" : undefined, maxTokens: CHAT_MAX_TOKENS } } : {}),
           ...(largeBase ? { [env.LARGE_MODEL as string]: { model: largeBase, reasoningEffort: "low", maxTokens: CHAT_MAX_TOKENS } } : {}) } }),
       // /api/status asks the model, not /v1/models: the Workers AI upstream answers that route from memory.
-      probe: workersAiProbe(env.AI, env.MODEL),
+      probe: workersAiProbe(env.AI, env.MODEL, { backup: backup?.healthy }),
       allowedModels: [env.PUBLIC_MODEL, ...(env.CHAT_MODEL ? [env.CHAT_MODEL] : []), ...(largeBase ? [env.LARGE_MODEL as string] : []), ...(visionModel ? [visionModel] : []), ...(fallback ? [fallback.publicModel] : [])],
       vision: visionModel ? { publicModel: visionModel, models: visionModels.length ? visionModels : DEFAULT_VISION_BASE_MODELS, ai: env.AI, dailyLimit: Number(env.VISION_DAILY_LIMIT) || 10,
         totalLimit: Number(env.VISION_DAILY_REQUESTS) || 50, counter: d1VisionCounter(env.DB) } : undefined,
@@ -129,7 +133,7 @@ function handle(req: Request, env: Env): Promise<Response> {
           ...(largeBase ? { [env.LARGE_MODEL as string]: { perInputToken: largeIn, perOutputToken: largeOut, maxOutputTokens: CHAT_MAX_TOKENS } } : {}) } } : undefined,
       overflow: gw || env.OPENAI_API_KEY ? { dailyLimit: gw?.dailyLimit ?? (Number(env.OPENAI_DAILY_LIMIT) || 100),
         upstream: openaiUpstream({ key: gw?.key ?? env.OPENAI_API_KEY as string, model: gw?.model ?? (env.OPENAI_MODEL || "gpt-4o-mini"), publicModel: env.PUBLIC_MODEL, ...(gw ? { url: gw.url, tokenParam: gw.tokenParam } : {}),
-          preludes: { [env.PUBLIC_MODEL]: parseModelfile(modelfile), ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: [] } : {}), ...(largeBase ? { [env.LARGE_MODEL as string]: [] } : {}) } }) } : undefined,
+          preludes: { [env.PUBLIC_MODEL]: parseModelfile(modelfile), ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: [] } : {}), ...(largeBase ? { [env.LARGE_MODEL as string]: [] } : {}) } }) } : backup ? { dailyLimit: Number(env.BACKUP_DAILY_LIMIT) || 100, upstream: backup.upstream } : undefined,
       ownProviders: { publicModel: env.PUBLIC_MODEL, preludes: { [env.PUBLIC_MODEL]: parseModelfile(modelfile), ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: [] } : {}), ...(largeBase ? { [env.LARGE_MODEL as string]: [] } : {}) } },
       agent: agentRun ? { run: agentRun, dailyLimit: Number(env.AGENT_DAILY_LIMIT) || 500, maxBody: 8 * 1024 * 1024 } : undefined,
       guest: agentRun && Number(env.GUEST_DAILY_REQUESTS) > 0 ? createGuest({ run: agentRun, counter: d1GuestCounter(env.DB), secret: () => env.SESSION_SECRET, dailyLimit: Number(env.GUEST_DAILY_LIMIT) || 40, totalLimit: Number(env.GUEST_DAILY_REQUESTS),
@@ -142,7 +146,7 @@ function handle(req: Request, env: Env): Promise<Response> {
       // POST /v1/choices: Workers AI only (no overflow), its own call budget, not in the chat totals or neurons.
       choices: { run: (model, input, options) => env.AI.run(model, input, options), model: env.CHOICES_BASE_MODEL || CHOICES_DEFAULT_MODEL, dailyLimit: Number(env.CHOICES_DAILY_LIMIT) || CHOICES_DEFAULT_DAILY_LIMIT },
       fallback: fallback && { publicModel: fallback.publicModel, dailyLimit: fallback.dailyLimit, dailyNeurons: fallback.dailyNeurons, perInputToken: fbIn, perOutputToken: fbOut, maxOutputTokens: 1024,
-        upstream: workersAiUpstream({ ai: env.AI, model: fallback.baseModel, publicModel: fallback.publicModel, prelude: [], maxTokens: 1024 }) },
+        upstream: withBackup(workersAiUpstream({ ai: env.AI, model: fallback.baseModel, publicModel: fallback.publicModel, prelude: [], maxTokens: 1024 }), backup?.upstream) },
       beta: true,
       asset: (path) => env.ASSETS.fetch(new Request(new URL(path, env.PUBLIC_URL))),
       indexHtml: async () => (await env.ASSETS.fetch(new Request(new URL("/index.html", env.PUBLIC_URL)))).text(),
