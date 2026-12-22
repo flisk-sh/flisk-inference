@@ -401,6 +401,16 @@ describe("free tier limits", () => {
     expect((await b.fetch(chat(k.key))).status).toBe(200);
     expect(spilled).toHaveLength(1);
   });
+  it("runs on the overflow upstream when the account's allowance is used up before the portal's own budget", async () => {
+    const overflow = { dailyLimit: 5, upstream: async () => Response.json({ choices: [{ message: { content: "from the backup" } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }) };
+    const upstream = async () => Response.json({ error: { message: "used up" } }, { status: 429 });
+    const p = make({ upstream, overflow, dailyLimit: 1000 });
+    const res = await p.fetch(chat((await newKey(p, await login(p))).key));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("from the backup");
+    const none = make({ upstream, dailyLimit: 1000 });
+    expect((await none.fetch(chat((await newKey(none, await login(none))).key))).status).toBe(429);
+  });
   it("adds the sponsor link to both daily-limit errors, and to the config, only when one is set", async () => {
     const p = make({ dailyLimit: 1, sponsorUrl: "https://example.test/sponsor" });
     const { key } = await newKey(p, await login(p));

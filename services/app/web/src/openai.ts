@@ -1,5 +1,6 @@
 // The overflow upstream: when the free Workers AI allowance is used up, the same /v1 calls run on OpenAI with the operator's
 // key (a Worker secret). The Flisk rules in front of each public model are the same; the answer keeps the public model name.
+import { finishOf } from "./sse";
 import type { ChatMessage } from "./workers-ai";
 
 export function openaiUpstream(opts: { key: string; model: string; publicModel: string; preludes: Record<string, ChatMessage[]>; maxTokens?: number; url?: string; tokenParam?: "max_tokens" | "max_completion_tokens"; fetchImpl?: typeof fetch }) {
@@ -24,11 +25,11 @@ export function openaiUpstream(opts: { key: string; model: string; publicModel: 
       return Response.json({ error: { message: `model call failed: ${(e as Error).message}`, type: "api_error" } }, { status: 502 });
     }
     if (!res.ok) return Response.json({ error: { message: `model call failed with ${res.status}`, type: "api_error" } }, { status: 502 }); // never pass OpenAI's error (it can name the key) on
-    const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+    const data = (await res.json()) as { choices?: Array<{ message?: { content?: string }; finish_reason?: string | null }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
     const usage = { prompt_tokens: data.usage?.prompt_tokens ?? 0, completion_tokens: data.usage?.completion_tokens ?? 0 };
     return Response.json({
       id: `chatcmpl-${crypto.randomUUID()}`, object: "chat.completion", created: Math.floor(Date.now() / 1000), model: publicModel,
-      choices: [{ index: 0, message: { role: "assistant", content: String(data.choices?.[0]?.message?.content ?? "").trim() }, finish_reason: "stop" }],
+      choices: [{ index: 0, message: { role: "assistant", content: String(data.choices?.[0]?.message?.content ?? "").trim() }, finish_reason: finishOf(data.choices?.[0]?.finish_reason) }],
       usage: { ...usage, total_tokens: usage.prompt_tokens + usage.completion_tokens },
     });
   };
