@@ -25,6 +25,7 @@ interface Env {
   PUBLIC_URL: string; MODEL: string; PUBLIC_MODEL: string; CHAT_MODEL?: string; CHAT_BASE_MODEL?: string; LARGE_MODEL?: string; LARGE_BASE_MODEL?: string; DAILY_LIMIT?: string; SPONSOR_URL?: string; DAILY_NEURONS?: string; PORTAL_NAME?: string; ALLOWED_LOGINS?: string;
   CHOICES_BASE_MODEL?: string; CHOICES_DAILY_LIMIT?: string; // POST /v1/choices (choices.ts): its model and its own daily call cap
   GITHUB_CLIENT_ID?: string; GITHUB_CLIENT_SECRET?: string; SESSION_SECRET: string;
+  LOGIN_PUBLIC_KEY?: string; LOGIN_ORIGIN?: string; // set: people sign in through login.flisk.si (src/flisk-session.js); the GITHUB_* pair is then not used
   AGENT_MODEL?: string; AGENT_BASE_MODEL?: string; AGENT_DAILY_LIMIT?: string; OPENROUTER_API_KEY?: string; AGENT_FALLBACK_MODEL?: string; // POST /v1/messages (Anthropic format)
   GUEST_DAILY_LIMIT?: string; GUEST_DAILY_REQUESTS?: string; GUEST_DAILY_NEURONS?: string; GUEST_SPEECH_DAILY_SECONDS?: string; GUEST_SPEECH_TOTAL_SECONDS?: string; // POST /v1/guest/messages, no key (guest.ts). GUEST_DAILY_REQUESTS unset or 0: off
   OPENAI_API_KEY?: string; OPENAI_MODEL?: string; OPENAI_DAILY_LIMIT?: string; // overflow on OpenAI when the free allowance is used up
@@ -118,6 +119,7 @@ function handle(req: Request, env: Env): Promise<Response> {
       allowedModels: [env.PUBLIC_MODEL, ...(env.CHAT_MODEL ? [env.CHAT_MODEL] : []), ...(largeBase ? [env.LARGE_MODEL as string] : []), ...(visionModel ? [visionModel] : []), ...(fallback ? [fallback.publicModel] : [])],
       vision: visionModel ? { publicModel: visionModel, models: visionModels.length ? visionModels : DEFAULT_VISION_BASE_MODELS, ai: env.AI, dailyLimit: Number(env.VISION_DAILY_LIMIT) || 10,
         totalLimit: Number(env.VISION_DAILY_REQUESTS) || 50, counter: d1VisionCounter(env.DB) } : undefined,
+      login: env.LOGIN_PUBLIC_KEY ? { publicKey: env.LOGIN_PUBLIC_KEY, origin: env.LOGIN_ORIGIN } : undefined,
       github: env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET ? { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET } : undefined,
       allowedLogins: (env.ALLOWED_LOGINS ?? "").split(",").map((x) => x.trim()).filter(Boolean),
       dailyLimit: Number(env.DAILY_LIMIT) || undefined,

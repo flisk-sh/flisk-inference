@@ -18,7 +18,7 @@ See the [API contracts](docs/api-contracts.md) for request examples, response sh
   - **Config** (`wrangler.toml`): `VISION_MODEL` (default `flisk-wolf-vision`; empty turns vision off), `VISION_BASE_MODELS` (the two models above, in order), `VISION_DAILY_LIMIT` per key a day (default 10), `VISION_DAILY_REQUESTS` for all keys a day (default 50). The defaults are guesses. Counters: migration `0008_vision.sql`. A picture is not counted in the chat limits, and chat is not counted in these.
   - The model inputs (`src/vision.ts`, `visionInput`) are not verified against the live Workers AI binding; a mismatch is fixed there.
 - **Images:** `POST /v1/images/generate` (FLUX.1 schnell), with its own daily caps: see [Image generation](#image-generation).
-- **Safe by default:** GitHub sign-in limited to an allowlist, signed cookies, cross-origin writes refused, rate limits, a body size cap. 25 tests.
+- **Safe by default:** GitHub sign-in limited to an allowlist, a signed session cookie, cross-origin writes refused, rate limits, a body size cap. 25 tests.
 
 ## Image generation
 
@@ -67,6 +67,8 @@ For chat.flisk.si. The caller sends a short text (the **state**) and questions, 
 cd services/app/web && bun install
 FLISK_DEV_LOGIN=1 UPSTREAM_URL=http://127.0.0.1:11434 ALLOWED_MODELS=flisk-wolf bun run dev
 ```
+
+**How people sign in.** The hosted portal (inference.flisk.si) sets `LOGIN_PUBLIC_KEY` and signs people in through login.flisk.si, which uses GitHub; your name and GitHub's number for you are all it learns, and the picture is GitHub's own address for that number. A copy you run yourself leaves `LOGIN_PUBLIC_KEY` unset and signs in directly with your own GitHub OAuth app (`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`), or with `FLISK_DEV_LOGIN=1` on your own computer. Both ways end in the same session cookie, `__Host-flisk_inference` (`flisk_inference` on plain http, 7 days), signed with `SESSION_SECRET`. A short `__Host-flisk_inference_state` cookie guards a sign-in through login.flisk.si, and a short `fi_oauth` cookie guards one with your own GitHub app. See [DEPLOY.md](DEPLOY.md#how-people-sign-in).
 
 Open <http://localhost:4000>. To host it on a server, see **[DEPLOY.md](DEPLOY.md)**. Settings are in the table in [flisk-template-portal](https://github.com/flisk-sh/flisk-template-portal#settings).
 

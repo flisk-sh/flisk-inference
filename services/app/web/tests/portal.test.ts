@@ -109,7 +109,7 @@ describe("sign-in", () => {
   it("rejects a forged or tampered session cookie", async () => {
     const p = make();
     const cookie = await login(p);
-    for (const bad of [`${cookie}x`, "fi_session=e30.abc"]) {
+    for (const bad of [`${cookie}x`, "flisk_inference=e30.abc"]) {
       expect(await (await p.fetch(req("/api/me", { cookie: bad }))).json()).toBeNull();
       expect((await p.fetch(req("/api/keys", { cookie: bad }))).status).toBe(401);
     }
@@ -131,7 +131,7 @@ describe("sign-in", () => {
       const { state, cookie } = await startOauth(first);
       const done = await second.fetch(req(`/auth/callback?state=${state}&code=abc`, { cookie }));
       expect(done.status).toBe(302);
-      expect(done.headers.get("set-cookie")).toContain("fi_session=");
+      expect(done.headers.get("set-cookie")).toContain("flisk_inference=");
     });
     it("refuses a callback whose cookie is missing, forged, for another state, or expired", async () => {
       const p = make({ github: gh, fetchImpl: githubFetch });
@@ -181,7 +181,7 @@ describe("sign-in", () => {
     const { state, cookie } = await startOauth(p);
     const done = await p.fetch(req(`/auth/callback?state=${state}&code=abc`, { cookie }));
     expect(done.status).toBe(302);
-    expect(done.headers.get("set-cookie")).toContain("fi_session=");
+    expect(done.headers.get("set-cookie")).toContain("flisk_inference=");
     expect(done.headers.get("set-cookie")).toContain("fi_oauth=; Max-Age=0"); // the state cookie is cleared
     expect(calls).toEqual(["https://github.com/login/oauth/access_token", "https://api.github.com/user"]);
     expect((await p.fetch(req(`/auth/callback?state=${state}&code=abc`))).status).toBe(400); // no state cookie: not the browser that started it

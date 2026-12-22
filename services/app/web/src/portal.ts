@@ -5,6 +5,7 @@
 import { GUEST_PATH } from "./guest";
 import { GUEST_SPEECH_PATH } from "./guest-speech";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { fliskSession } from "./flisk-session.js";
 import { llmsTxt } from "./llms";
 import { openaiUpstream } from "./openai";
 import { meterStream, SSE_HEADERS, wholeAsChunks } from "./sse";
@@ -44,6 +45,9 @@ export interface PortalOptions {
   beta?: boolean;                     // the console says the service is in beta
   maxOutputTokens?: number;           // shown in the console; the upstream enforces it
   allowedModels?: string[];           // empty or missing: any model
+  // How people sign in. `login` set (LOGIN_PUBLIC_KEY): through login.flisk.si, the way the hosted portal does it (flisk-sh/connectors ADR 0142);
+  // then `github` is not used. `login` missing: directly with this copy's own GitHub OAuth app (`github`), for copies that run without login.flisk.si.
+  login?: { publicKey: string; origin?: string };
   github?: { clientId: string; clientSecret: string };
   devLogin?: () => Promise<GithubUser>; // local sign-in as the machine's gh user; never set in production
   indexHtml: () => string | Promise<string>; // the landing page and console
@@ -99,7 +103,11 @@ export interface Store extends SttStore {
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+// The session is the shared file's: cookie __Host-flisk_inference (flisk_inference over plain http), the same for both ways of signing in.
 const SESSION_DAYS = 7;
+const auth = fliskSession({ slug: "inference", days: SESSION_DAYS, donePath: "/auth/done" });
+const GH_LOGIN = /^[A-Za-z0-9-]{1,39}$/;
+const avatarOf = (id: number | string) => `https://avatars.githubusercontent.com/u/${id}?v=4`;
 
 // The site icons in public/: the canonical mark from flisk-sh/flisk-emoji (apps/flisk-inference.svg) and PNGs made from it.
 export const ICONS = ["/icon.svg", "/favicon.ico", "/apple-touch-icon.png", "/og.png"]; // og.png: the 1200x630 share card, rendered from og.svg with rsvg-convert
@@ -161,21 +169,18 @@ export function createPortal(opts: PortalOptions) {
   const json = (code: number, body: unknown, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body), { status: code, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
   const redirect = (to: string, headers: Record<string, string> = {}) => new Response(null, { status: 302, headers: { location: to, ...headers } });
-  const sessionCookie = (uid: string) => {
-    const p = b64({ uid, exp: Date.now() + SESSION_DAYS * 864e5 });
-    return `fi_session=${p}.${sign(p)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_DAYS * 86400}${secure ? "; Secure" : ""}`;
-  };
-  function sessionUser(req: Request, db: Db): User | null {
-    const m = /(?:^|;\s*)fi_session=([^;]+)/.exec(req.headers.get("cookie") ?? "");
-    if (!m) return null;
-    const [p, sig] = m[1].split(".");
-    if (!p || !sig) return null;
-    const want = Buffer.from(sign(p)), got = Buffer.from(sig);
-    if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
-    try {
-      const s = JSON.parse(Buffer.from(p, "base64url").toString()) as { uid: string; exp: number };
-      return s.exp > Date.now() ? (db.users[s.uid] ?? null) : null;
-    } catch { return null; }
+  // What the shared file reads: this site's origin, the secret that signs the cookie (the store's), and login.flisk.si's public key.
+  const sessionEnv = () => ({ PUBLIC_ORIGIN: opts.publicUrl, SESSION_SECRET: secret, LOGIN_PUBLIC_KEY: opts.login?.publicKey, LOGIN_ORIGIN: opts.login?.origin });
+  // Signs the person in: the user row, then the shared session cookie. A login or number that is not GitHub's shape is refused.
+  async function sessionCookie(gh: GithubUser): Promise<string | null> {
+    const id = Number(gh.id);
+    if (!Number.isSafeInteger(id) || id <= 0 || !GH_LOGIN.test(String(gh.login))) return null;
+    await upsertUser(gh);
+    return auth.cookie(sessionEnv(), { login: gh.login, id });
+  }
+  async function sessionUser(req: Request, db: Db): Promise<User | null> {
+    const s = await auth.read(req, sessionEnv());
+    return s ? (db.users[String(s.id)] ?? null) : null;
   }
   const OAUTH_MINUTES = 10;
   const oauthCookie = (state: string) => {
@@ -196,9 +201,10 @@ export function createPortal(opts: PortalOptions) {
       return s.exp > Date.now() && typeof s.state === "string" ? s.state : null;
     } catch { return null; }
   }
+  // The name and the picture are optional: login.flisk.si's token has only the login and GitHub's number, so the name is the login and the picture is GitHub's own address for the number.
   async function upsertUser(gh: GithubUser): Promise<string> {
     const id = String(gh.id);
-    await opts.store.putUser({ id, login: gh.login, name: gh.name ?? gh.login, avatar: gh.avatar_url ?? "", created: new Date().toISOString() });
+    await opts.store.putUser({ id, login: gh.login, name: gh.name || gh.login, avatar: gh.avatar_url ?? avatarOf(id), created: new Date().toISOString() });
     return id;
   }
   async function readJson(req: Request, limit = maxBody): Promise<Record<string, unknown>> {
@@ -321,17 +327,31 @@ export function createPortal(opts: PortalOptions) {
       }
       return json(200, { ok: await cache.ok, models: opts.allowedModels ?? [], checkedAt: new Date(cache.at).toISOString() });
     }
-    if (path === "/api/config") return json(200, { name: opts.name ?? "Portal", oauth: Boolean(opts.github), dev: Boolean(opts.devLogin), base: opts.publicUrl, models: opts.allowedModels ?? [], beta: Boolean(opts.beta), dailyLimit: opts.dailyLimit ?? null, sponsorUrl: opts.sponsorUrl ?? null,
+    if (path === "/api/config") return json(200, { name: opts.name ?? "Portal", oauth: Boolean(opts.github || opts.login), dev: Boolean(opts.devLogin), base: opts.publicUrl, models: opts.allowedModels ?? [], beta: Boolean(opts.beta), dailyLimit: opts.dailyLimit ?? null, sponsorUrl: opts.sponsorUrl ?? null,
       limits: { perMinute: ratePerMinute, perDay: opts.dailyLimit ?? null, maxKeys: maxActiveKeys, maxOutputTokens: opts.maxOutputTokens ?? 1024, maxBodyKb: Math.round(maxBody / 1024) } });
 
     // ---- sign-in
+    // Two ways in, one session. With `opts.login` (the hosted portal): /auth/github sends the person to login.flisk.si and /auth/done takes them back.
+    // Without it (a copy that runs on its own): /auth/github and /auth/callback talk to this copy's own GitHub OAuth app. Both end in sessionCookie().
+    const notListed = (login: string) => infoPage(opts.name ?? "Portal", "Private preview", `@${login} is not on the list yet. ${opts.name ?? "Portal"} is open to a few people while it is tested.`, ["Back to the site", "/"], 403);
+    const listed = (login: string) => !opts.allowedLogins?.length || opts.allowedLogins.some((l) => l.toLowerCase() === login.toLowerCase());
+    if (path === "/auth/github" && opts.login) return auth.start(req, sessionEnv(), { next: "/?section=keys" });
+    if (path === "/auth/done" && opts.login) {
+      const env = sessionEnv();
+      const withState = (res: Response) => { res.headers.append("set-cookie", auth.clearState(env)); return res; };
+      const { user, next } = await auth.done(req, env);
+      if (!user) return withState(infoPage(opts.name ?? "Portal", "Sign-in did not finish", "This sign-in link expired or was already used, for example after going back in the browser. Nothing was saved; try again.", ["Sign in with GitHub", "/auth/github"], 400));
+      if (!listed(user.login)) return withState(notListed(user.login));
+      await upsertUser({ id: user.id, login: user.login });
+      return auth.finish(env, user, next);
+    }
     if (path === "/auth/github") {
       if (!opts.github) return json(501, { error: "GitHub OAuth is not configured (set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET)" });
       const state = randomBytes(16).toString("hex");
       const q = new URLSearchParams({ client_id: opts.github.clientId, redirect_uri: `${opts.publicUrl}/auth/callback`, state });
       return redirect(`https://github.com/login/oauth/authorize?${q}`, { "set-cookie": oauthCookie(state) });
     }
-    if (path === "/auth/callback") {
+    if (path === "/auth/callback" && !opts.login) {
       const state = url.searchParams.get("state"), code = url.searchParams.get("code");
       const expected = oauthState(req);
       const signInFailed = (why: string) => infoPage(opts.name ?? "Portal", "Sign-in did not finish", `${why} Nothing was saved; try again.`, ["Sign in with GitHub", "/auth/github"], 400);
@@ -340,23 +360,26 @@ export function createPortal(opts: PortalOptions) {
       if (!tok.access_token) return signInFailed("GitHub did not confirm the sign-in.");
       const gh = (await (await doFetch("https://api.github.com/user", { headers: { authorization: `Bearer ${tok.access_token}`, "user-agent": "flisk-portal" } })).json()) as GithubUser;
       if (!gh.id || !gh.login) return signInFailed("We could not read your GitHub profile.");
-      if (opts.allowedLogins?.length && !opts.allowedLogins.some((l) => l.toLowerCase() === String(gh.login).toLowerCase()))
-        return infoPage(opts.name ?? "Portal", "Private preview", `@${gh.login} is not on the list yet. ${opts.name ?? "Portal"} is open to a few people while it is tested.`, ["Back to the site", "/"], 403);
+      if (!listed(String(gh.login))) return notListed(String(gh.login));
+      const session = await sessionCookie(gh);
+      if (!session) return signInFailed("We could not read your GitHub profile.");
       const headers = new Headers({ location: "/?section=keys" });
-      headers.append("set-cookie", sessionCookie(await upsertUser(gh)));
+      headers.append("set-cookie", session);
       headers.append("set-cookie", clearOauthCookie);
       return new Response(null, { status: 302, headers });
     }
     if (path === "/auth/dev") {
       if (!opts.devLogin) return json(403, { error: "dev login is off" });
-      return redirect("/?section=keys", { "set-cookie": sessionCookie(await upsertUser(await opts.devLogin())) });
+      const session = await sessionCookie(await opts.devLogin());
+      if (!session) return json(400, { error: "dev login: gh answered with an unusable user" });
+      return redirect("/?section=keys", { "set-cookie": session });
     }
-    if (path === "/auth/logout") return redirect("/", { "set-cookie": "fi_session=; Max-Age=0; Path=/" });
+    if (path === "/auth/logout") return redirect("/", { "set-cookie": auth.signOut(sessionEnv()) });
 
     // ---- console API (session cookie)
     if (path.startsWith("/api/")) {
       const db = await opts.store.load();
-      const user = sessionUser(req, db);
+      const user = await sessionUser(req, db);
       if (path === "/api/me" && req.method === "GET" && !user) return json(200, null);
       if (!user) return json(401, { error: "not signed in" });
       if (req.method !== "GET" && !sameOrigin(req)) return json(403, { error: "cross-origin request refused" });

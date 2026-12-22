@@ -8,13 +8,23 @@ This is what serves `inference.flisk.si`. The portal runs as a Worker, users and
 cd services/app/web
 bunx wrangler@4 d1 create flisk-inference            # once; put the id in wrangler.toml
 bunx wrangler@4 d1 migrations apply flisk-inference --remote
-bunx wrangler@4 secret put GITHUB_CLIENT_ID          # GitHub OAuth app, callback https://<domain>/auth/callback
-bunx wrangler@4 secret put GITHUB_CLIENT_SECRET
 bunx wrangler@4 secret put SESSION_SECRET            # any long random string (openssl rand -hex 32)
 bunx wrangler@4 deploy
 ```
 
+Sign-in on `inference.flisk.si` goes through login.flisk.si: `LOGIN_PUBLIC_KEY` is set in `wrangler.toml` `[vars]`, so no GitHub OAuth app and no `GITHUB_CLIENT_*` secrets are needed. This works only for a site on `*.flisk.si`; for a Worker on another domain leave `LOGIN_PUBLIC_KEY` out and put the two `GITHUB_CLIENT_*` secrets (`bunx wrangler@4 secret put GITHUB_CLIENT_ID`, callback `https://<domain>/auth/callback`) back. See [How people sign in](#how-people-sign-in).
+
 `DAILY_LIMIT` caps model requests per day across all keys (429 after it), so the beta stays inside the Workers AI free allowance. Set `ALLOWED_LOGINS` as a var to limit sign-in to a list of GitHub logins.
+
+## How people sign in
+
+| Where it runs | Setting | Sign-in |
+|---|---|---|
+| inference.flisk.si (or any site on `*.flisk.si`) | `LOGIN_PUBLIC_KEY` set (the public half of login.flisk.si's key, `https://login.flisk.si/key`) | through login.flisk.si, which uses GitHub. `GITHUB_CLIENT_*` are not used. |
+| Your own server or domain | `LOGIN_PUBLIC_KEY` not set | directly with your own GitHub OAuth app (`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, callback `https://<domain>/auth/callback`) |
+| Your own computer | `FLISK_DEV_LOGIN=1` | as the `gh` user of that computer; refused when `NODE_ENV=production` |
+
+login.flisk.si only sends people back to Flisk sites, so a copy on another domain cannot use it: leave `LOGIN_PUBLIC_KEY` unset there. Both ways end in the same session: the cookie `__Host-flisk_inference` (`flisk_inference` over plain http), 7 days, signed with `SESSION_SECRET` (a secret of the site; on your own server it is made once and kept in the data folder). `ALLOWED_LOGINS` and `AI_LOGIN_OWNERS` decide the same in both ways. People who signed in before the change sign in once more.
 
 ## Your own server (Ollama)
 

@@ -1,5 +1,6 @@
 # inference.flisk.si on Cloudflare: the portal as a Worker, users and keys in D1, the model on Workers AI.
-# Deploy by hand from this folder: bunx wrangler@4 deploy. Secrets: GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, SESSION_SECRET.
+# Deploy by hand from this folder: bunx wrangler@4 deploy. Secret: SESSION_SECRET (signs the session cookie __Host-flisk_inference).
+# People sign in through login.flisk.si (LOGIN_PUBLIC_KEY below). GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET are not used while it is set.
 # Optional overflow on OpenAI when the free allowance is used up: secret OPENAI_API_KEY (bunx wrangler@4 secret put OPENAI_API_KEY),
 # Or an OmniRoute gateway (wins over OpenAI): secret OMNIROUTE_API_KEY, var OMNIROUTE_BASE_URL (https only), optional OMNIROUTE_MODEL (default auto), OMNIROUTE_DAILY_LIMIT (default 100).
 # vars OPENAI_MODEL (default gpt-4o-mini) and OPENAI_DAILY_LIMIT (extra requests a day, default 100). Without the secret nothing changes.
@@ -11,6 +12,8 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 PUBLIC_URL = "https://inference.flisk.si"
 PORTAL_NAME = "Flisk Inference"
+# The public half of login.flisk.si's signing key (https://login.flisk.si/key). Not a secret. Set: sign-in goes through login.flisk.si.
+LOGIN_PUBLIC_KEY = "g_3cGlqaMDf4mM4Bgfv8EO6js7yW_bcSW7cOUpSwLc0"
 MODEL = "@cf/qwen/qwen2.5-coder-32b-instruct"
 PUBLIC_MODEL = "flisk-wolf"
 # No Flisk config rules, for general chat (chat.flisk.si, bot.flisk.si). Shares the daily limits.
