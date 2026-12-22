@@ -51,7 +51,7 @@ describe("static files are served without the Worker", () => {
 	});
 	it("_headers gives each skipped path a header block", () => {
 		const headers = readFileSync(join(pub, "_headers"), "utf-8");
-		for (const p of ["/privacy", "/fonts/*", "/vendor/*"]) expect(headers).toMatch(new RegExp(`^${p.replace("*", "\\*")}\\n`, "m"));
+		for (const p of ["/privacy", "/fonts/*", "/vendor/*"]) expect(headers).toMatch(new RegExp(`^${p.replaceAll("*", "\\*")}\\n`, "m"));
 		expect(headers).toMatch(/\/privacy\n(?:  .+\n)*  Content-Security-Policy: default-src 'none'/);
 	});
 });
