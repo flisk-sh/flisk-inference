@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- gel:privacy-page source=fd9e9d48 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy</title>
+<meta name="description" content="What this site stores, which services it uses and how to ask for removal.">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1a1a1a;--mute:#5c5c5c;--line:#d9d9d9;--link:#0b57d0}
+@media (prefers-color-scheme:dark){:root{--bg:#111;--fg:#ececec;--mute:#a0a0a0;--line:#333;--link:#8ab4f8}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main,footer{max-width:46rem;margin:0 auto;padding:1.5rem 16px}
+h1,h2,h3{line-height:1.25}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em;background:rgba(127,127,127,.15);padding:0 .25em;border-radius:3px}
+a{color:var(--link)}table{border-collapse:collapse;width:100%;display:block;overflow-x:auto}th,td{border:1px solid var(--line);padding:.4rem .6rem;text-align:left}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Privacy</h1>
+<p>What inference.flisk.si keeps, where it keeps it, and who it talks to. This page is written from the code in <code>services/app/web</code> of this repository. Where the code cannot tell, it says so under &quot;What this page cannot tell you&quot;.</p>
+<p>You can read the home page without signing in. A free AI model call without a key (<code>/v1/guest/messages</code>, used by Flisk Control and Flisk Browser) needs no account.</p>
+<h2>In your browser</h2>
+<table><thead><tr><th>Key</th><th>Where</th><th>What it holds</th></tr></thead><tbody><tr><td><code>fi-theme</code></td><td><code>localStorage</code></td><td><code>light</code> or <code>dark</code>, the look you chose. It is not sent to us</td></tr><tr><td><code>flisk_ai_bridge</code></td><td><code>localStorage</code></td><td>Only if you use an AI login (a program on your own computer, asked from chat.flisk.si): the token that program gave this browser. It is not sent to us, only to the program on <code>127.0.0.1</code></td></tr></tbody></table>
+<h2>Cookies</h2>
+<table><thead><tr><th>Cookie</th><th>What it holds</th><th>How long</th></tr></thead><tbody><tr><td><code>__Host-flisk_inference</code></td><td>Your GitHub name and number, an end date and a signature. Scripts cannot read it. It keeps you signed in</td><td>7 days</td></tr><tr><td><code>__Host-flisk_inference_state</code></td><td>A random value that protects the sign-in</td><td>10 minutes</td></tr><tr><td><code>fi_oauth</code></td><td>A signed value for a sign-in made directly with GitHub, which the hosted site does not use while it signs in through login.flisk.si</td><td>10 minutes</td></tr></tbody></table>
+<p>Signing out removes <code>__Host-flisk_inference</code>. The Flisk bar at the top of the page sets its own cookies for all flisk.si sites; its code is not in this repository, so this page cannot list them.</p>
+<h2>What we keep in the database</h2>
+<p>Inference keeps this in a Cloudflare D1 database (tables in <code>services/app/web/migrations</code>):</p>
+<table><thead><tr><th>Table</th><th>What it holds</th></tr></thead><tbody><tr><td><code>users</code></td><td>Your GitHub number, GitHub name, display name, a link to your GitHub picture, and the day you first signed in</td></tr><tr><td><code>keys</code></td><td>For each API key: the name you gave it, a hash of the key, its first characters and last four, dates, and counts of requests and tokens. The key itself is shown once and not kept</td></tr><tr><td><code>key_days</code>, <code>day_totals</code>, <code>fallback_days</code>, <code>vision_days</code>, <code>vision_totals</code>, <code>choice_days</code>, <code>stt_days</code>, <code>image_draws</code></td><td>Counts of calls per day (for a key, for an account, or for everybody) that enforce the daily limits. Most are deleted after 7 days</td></tr><tr><td><code>provider_keys</code></td><td>If you save a key for your own provider (OpenAI, Claude, OpenRouter, OpenCode Zen or Amazon Bedrock): the provider, the model, the key encrypted with a secret held by the Worker, and its last four characters. You can delete it in the console</td></tr><tr><td><code>guest_days</code></td><td>For calls without a key: a keyed hash of your IP address that changes every day, and a count. The address itself is not stored. Deleted after 7 days</td></tr><tr><td><code>kv</code></td><td>An old copy of the data above, from before the tables. Nothing reads it</td></tr></tbody></table>
+<p>The code stores no prompt, answer, picture or recording in these tables.</p>
+<h2>What goes to a server</h2>
+<ul><li><strong>Signing in.</strong> login.flisk.si signs you in with GitHub and tells Inference your GitHub name and number. Inference does not talk to GitHub for you.</li><li><strong>Your prompts.</strong> A chat, picture, speech or vision call goes to the model that answers it. By default that is Cloudflare Workers AI. When the free allowance is used up, the same call can go to free models on OpenRouter (openrouter.ai), and, only if the site's owner has set the matching secret, to OpenAI, to an OmniRoute gateway, or (speech for guests) to Groq. If you saved your own provider, your calls go to that provider with your key instead. Those services have their own privacy terms. Do not put secrets in a prompt.</li><li><strong>Problems.</strong> When a model call fails, is refused for a daily limit or is slow, Inference sends the route, a short reason, the status, the time and the model name to traces.flisk.si. The code does not send the prompt, the answer or a key.</li><li><strong>Your IP address.</strong> Cloudflare sees it on every request, as it does for any site it serves. The code uses it only to make the daily hash for guest calls above.</li></ul>
+<h2>Other services a page loads</h2>
+<ul><li>flisk.si: the Flisk bar (<code>bar.js</code>).</li><li>flisk.sh: Flisk Analytics counts page views, link clicks and how far a page is scrolled. Open any page with <code>#flisk-ignore</code> at the end of its address to stop being counted. What it stores in your browser is set by its own script, which is not in this repository.</li><li>avatars.githubusercontent.com: your GitHub picture, shown in the console after you sign in. GitHub sees your IP address.</li></ul>
+<p>The fonts and the code highlighter are served from this site. No page asks Google Fonts or cdnjs for anything.</p>
+<h2>What this page cannot tell you</h2>
+<ul><li>Which optional secrets are set on the live site (OpenAI, OmniRoute, OpenRouter, Groq, the traces key). Their code is in this repository; whether each is on is not.</li><li>What Cloudflare itself keeps, such as request logs, and what Workers AI, OpenRouter, OpenAI, Groq and your own provider keep of a prompt.</li><li>What the Flisk bar and Flisk Analytics scripts store, and what login.flisk.si keeps. Their code lives in other repositories that were not read for this page.</li><li>What the live database holds today.</li></ul>
+<h2>Contact</h2>
+<p>Questions, or a request to remove your data: open an issue at <a href="https://github.com/flisk-sh/flisk-inference/issues">https://github.com/flisk-sh/flisk-inference/issues</a>. Issues are public, so leave private details out.</p>
+<p>The same notice for every Flisk product, and the terms: <a href="https://flisk.si/privacy/">flisk.si/privacy</a>, <a href="https://flisk.si/terms/">flisk.si/terms</a>.</p>
+</main>
+<footer><a href="/privacy">Privacy</a> · <a href="https://flisk.si/terms/">Terms</a></footer>
+</body>
+</html>

@@ -1,0 +1,63 @@
+# Privacy
+
+What inference.flisk.si keeps, where it keeps it, and who it talks to. This page is written from the code in `services/app/web` of this repository. Where the code cannot tell, it says so under "What this page cannot tell you".
+
+You can read the home page without signing in. A free AI model call without a key (`/v1/guest/messages`, used by Flisk Control and Flisk Browser) needs no account.
+
+## In your browser
+
+| Key | Where | What it holds |
+| --- | --- | --- |
+| `fi-theme` | `localStorage` | `light` or `dark`, the look you chose. It is not sent to us |
+| `flisk_ai_bridge` | `localStorage` | Only if you use an AI login (a program on your own computer, asked from chat.flisk.si): the token that program gave this browser. It is not sent to us, only to the program on `127.0.0.1` |
+
+## Cookies
+
+| Cookie | What it holds | How long |
+| --- | --- | --- |
+| `__Host-flisk_inference` | Your GitHub name and number, an end date and a signature. Scripts cannot read it. It keeps you signed in | 7 days |
+| `__Host-flisk_inference_state` | A random value that protects the sign-in | 10 minutes |
+| `fi_oauth` | A signed value for a sign-in made directly with GitHub, which the hosted site does not use while it signs in through login.flisk.si | 10 minutes |
+
+Signing out removes `__Host-flisk_inference`. The Flisk bar at the top of the page sets its own cookies for all flisk.si sites; its code is not in this repository, so this page cannot list them.
+
+## What we keep in the database
+
+Inference keeps this in a Cloudflare D1 database (tables in `services/app/web/migrations`):
+
+| Table | What it holds |
+| --- | --- |
+| `users` | Your GitHub number, GitHub name, display name, a link to your GitHub picture, and the day you first signed in |
+| `keys` | For each API key: the name you gave it, a hash of the key, its first characters and last four, dates, and counts of requests and tokens. The key itself is shown once and not kept |
+| `key_days`, `day_totals`, `fallback_days`, `vision_days`, `vision_totals`, `choice_days`, `stt_days`, `image_draws` | Counts of calls per day (for a key, for an account, or for everybody) that enforce the daily limits. Most are deleted after 7 days |
+| `provider_keys` | If you save a key for your own provider (OpenAI, Claude, OpenRouter, OpenCode Zen or Amazon Bedrock): the provider, the model, the key encrypted with a secret held by the Worker, and its last four characters. You can delete it in the console |
+| `guest_days` | For calls without a key: a keyed hash of your IP address that changes every day, and a count. The address itself is not stored. Deleted after 7 days |
+| `kv` | An old copy of the data above, from before the tables. Nothing reads it |
+
+The code stores no prompt, answer, picture or recording in these tables.
+
+## What goes to a server
+
+- **Signing in.** login.flisk.si signs you in with GitHub and tells Inference your GitHub name and number. Inference does not talk to GitHub for you.
+- **Your prompts.** A chat, picture, speech or vision call goes to the model that answers it. By default that is Cloudflare Workers AI. When the free allowance is used up, the same call can go to free models on OpenRouter (openrouter.ai), and, only if the site's owner has set the matching secret, to OpenAI, to an OmniRoute gateway, or (speech for guests) to Groq. If you saved your own provider, your calls go to that provider with your key instead. Those services have their own privacy terms. Do not put secrets in a prompt.
+- **Problems.** When a model call fails, is refused for a daily limit or is slow, Inference sends the route, a short reason, the status, the time and the model name to traces.flisk.si. The code does not send the prompt, the answer or a key.
+- **Your IP address.** Cloudflare sees it on every request, as it does for any site it serves. The code uses it only to make the daily hash for guest calls above.
+
+## Other services a page loads
+
+- flisk.si: the Flisk bar (`bar.js`).
+- flisk.sh: Flisk Analytics counts page views, link clicks and how far a page is scrolled. Open any page with `#flisk-ignore` at the end of its address to stop being counted. What it stores in your browser is set by its own script, which is not in this repository.
+- avatars.githubusercontent.com: your GitHub picture, shown in the console after you sign in. GitHub sees your IP address.
+
+The fonts and the code highlighter are served from this site. No page asks Google Fonts or cdnjs for anything.
+
+## What this page cannot tell you
+
+- Which optional secrets are set on the live site (OpenAI, OmniRoute, OpenRouter, Groq, the traces key). Their code is in this repository; whether each is on is not.
+- What Cloudflare itself keeps, such as request logs, and what Workers AI, OpenRouter, OpenAI, Groq and your own provider keep of a prompt.
+- What the Flisk bar and Flisk Analytics scripts store, and what login.flisk.si keeps. Their code lives in other repositories that were not read for this page.
+- What the live database holds today.
+
+## Contact
+
+Questions, or a request to remove your data: open an issue at https://github.com/flisk-sh/flisk-inference/issues. Issues are public, so leave private details out.
