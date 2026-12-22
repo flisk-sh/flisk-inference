@@ -114,7 +114,9 @@ migrations_dir = "migrations"
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = true
+# The Worker answers every path except the files below, which Cloudflare serves itself (no Worker request): the self-hosted fonts,
+# highlight.js, and the privacy page (public/privacy.html, made from PRIVACY.md). Their headers are in public/_headers.
+run_worker_first = ["/*", "!/fonts/*", "!/vendor/*", "!/privacy"]
 
 [[rules]]
 type = "Text"
