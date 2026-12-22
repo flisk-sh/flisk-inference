@@ -22,7 +22,7 @@ See the [API contracts](docs/api-contracts.md) for request examples, response sh
   - Needs the secret `OPENROUTER_API_KEY`. `BACKUP_DAILY_LIMIT` is the extra requests a day for all keys (default 100). A paid overflow (OmniRoute or OpenAI) wins when it is set.
   - The answer keeps the public model name, but another model wrote it, and the prompt goes to OpenRouter and the provider of that model.
   - `/api/status` is `ok` past the allowance only while OpenRouter accepts the key and the last real backup call was answered.
-- **Safe by default:** GitHub sign-in limited to an allowlist, signed cookies, cross-origin writes refused, rate limits, a body size cap. 25 tests.
+- **Safe by default:** GitHub sign-in limited to an allowlist, a signed session cookie, cross-origin writes refused, rate limits, a body size cap. 25 tests.
 
 ## Image generation
 
@@ -71,6 +71,8 @@ For chat.flisk.si. The caller sends a short text (the **state**) and questions, 
 cd services/app/web && bun install
 FLISK_DEV_LOGIN=1 UPSTREAM_URL=http://127.0.0.1:11434 ALLOWED_MODELS=flisk-wolf bun run dev
 ```
+
+**How people sign in.** The hosted portal (inference.flisk.si) sets `LOGIN_PUBLIC_KEY` and signs people in through login.flisk.si, which uses GitHub; your name and GitHub's number for you are all it learns, and the picture is GitHub's own address for that number. A copy you run yourself leaves `LOGIN_PUBLIC_KEY` unset and signs in directly with your own GitHub OAuth app (`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`), or with `FLISK_DEV_LOGIN=1` on your own computer. Both ways end in the same session cookie, `__Host-flisk_inference` (`flisk_inference` on plain http, 7 days), signed with `SESSION_SECRET`. A short `__Host-flisk_inference_state` cookie guards a sign-in through login.flisk.si, and a short `fi_oauth` cookie guards one with your own GitHub app. See [DEPLOY.md](DEPLOY.md#how-people-sign-in).
 
 Open <http://localhost:4000>. To host it on a server, see **[DEPLOY.md](DEPLOY.md)**. Settings are in the table in [flisk-template-portal](https://github.com/flisk-sh/flisk-template-portal#settings).
 

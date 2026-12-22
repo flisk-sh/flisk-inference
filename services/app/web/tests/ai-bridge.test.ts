@@ -4,9 +4,8 @@ import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AI_LOGINS, BRIDGE_URL } from "../src/ai-logins";
-// @ts-expect-error plain JavaScript: the bridge runs on a person's computer with no build
+// plain JavaScript: the bridge runs on a person's computer with no build
 import { allowedOriginsFrom, createBridge, LIMITS, loadToken, ORIGIN, PORT, tokenFile } from "../../../../bridge/core.mjs";
-// @ts-expect-error plain JavaScript
 import { ADAPTERS } from "../../../../bridge/adapters.mjs";
 
 const TOKEN = "t".repeat(43);
@@ -18,7 +17,7 @@ async function start(opts = {}) {
   const server = createBridge({ token: TOKEN, adapters: fake, ...opts });
   open.push(server);
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
-  return server.address().port as number;
+  return (server.address() as { port: number }).port;
 }
 type Reply = { status: number; headers: Record<string, unknown>; body: string };
 // node:http, because fetch does not let a test choose Host and Origin.
@@ -38,7 +37,7 @@ const events = (r: Reply) => r.body.trim().split("\n").map((l) => JSON.parse(l))
 test("the definition, the page and the bridge agree on the port and on every login and model", () => {
   expect(BRIDGE_URL).toBe(`http://127.0.0.1:${PORT}`);
   expect(Object.keys(ADAPTERS)).toEqual(AI_LOGINS.map((l) => l.id));
-  for (const l of AI_LOGINS) expect(ADAPTERS[l.id].models).toEqual(l.models.map((m) => m.id));
+  for (const l of AI_LOGINS) expect((ADAPTERS as Record<string, { models: string[] }>)[l.id]!.models).toEqual(l.models.map((m) => m.id));
 });
 
 test("only inference's page, on 127.0.0.1, with the token, is answered", async () => {
@@ -157,7 +156,7 @@ test("--allow-origin takes loopback http origins with a port and nothing else", 
   expect(allowedOriginsFrom([])).toEqual([]);
   for (const bad of ["*", "http://*", "https://127.0.0.1:3000", "https://localhost:3000", "http://127.0.0.1", "http://localhost", "http://0.0.0.0:3000", "http://[::1]:3000", "http://127.0.0.2:3000", "http://example.com:3000", "http://127.0.0.1.evil.com:3000", "http://localhost.evil.com:3000", "http://127.0.0.1:3000/", "http://127.0.0.1:3000/x", "http://user@127.0.0.1:3000", "http://127.0.0.1:0", "http://127.0.0.1:65536", "http://127.0.0.1:03000", `http://127.0.0.1:${PORT}`, ""]) {
     expect(() => allowedOriginsFrom(["--allow-origin", bad])).toThrow();
-    expect(() => createBridge({ token: TOKEN, allowOrigins: [bad] })).toThrow();
+    expect(() => createBridge({ token: TOKEN, allowOrigins: [bad] as never })).toThrow();
   }
   expect(() => allowedOriginsFrom(["--allow-origin"])).toThrow();
 });

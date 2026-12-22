@@ -33,6 +33,7 @@ const portal = createPortal({
   indexHtml: () => readFileSync(join(import.meta.dir, "..", "public", "index.html"), "utf-8"),
   asset: (path) => new Response(Bun.file(join(import.meta.dir, "..", "public", path))),
   allowedModels: (process.env.ALLOWED_MODELS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+  login: process.env.LOGIN_PUBLIC_KEY ? { publicKey: process.env.LOGIN_PUBLIC_KEY, origin: process.env.LOGIN_ORIGIN } : undefined,
   github: clientId && clientSecret ? { clientId, clientSecret } : undefined,
   devLogin,
   allowedLogins: (process.env.ALLOWED_LOGINS ?? "").split(",").map((x) => x.trim()).filter(Boolean),
@@ -40,4 +41,4 @@ const portal = createPortal({
 });
 
 Bun.serve({ port, hostname: process.env.HOST ?? (production ? "0.0.0.0" : "127.0.0.1"), fetch: portal.fetch });
-console.log(`Portal on ${publicUrl} (github oauth: ${Boolean(clientId && clientSecret)}, dev login: ${wantDev})`);
+console.log(`Portal on ${publicUrl} (sign-in: ${process.env.LOGIN_PUBLIC_KEY ? "login.flisk.si" : clientId && clientSecret ? "own GitHub app" : "none"}, dev login: ${wantDev})`);

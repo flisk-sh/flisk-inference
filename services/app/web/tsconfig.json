@@ -5,6 +5,7 @@
     "moduleResolution": "Bundler",
     "types": ["bun"],
     "strict": true,
+    "allowJs": true,
     "noEmit": true,
     "skipLibCheck": true
   },
