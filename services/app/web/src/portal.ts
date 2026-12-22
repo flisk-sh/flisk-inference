@@ -4,7 +4,7 @@
 // and on Cloudflare (D1 + Workers AI, src/worker.ts).
 import { GUEST_PATH } from "./guest";
 import { GUEST_SPEECH_PATH } from "./guest-speech";
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { llmsTxt } from "./llms";
 import { openaiUpstream } from "./openai";
 import { meterStream, SSE_HEADERS, wholeAsChunks } from "./sse";
@@ -98,6 +98,23 @@ export interface Store extends SttStore {
 }
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+const hashKey = (s: string) => {
+  const salt = randomBytes(16).toString("hex");
+  const dk = scryptSync(s, salt, 32).toString("hex");
+  return `scrypt$${salt}$${dk}`;
+};
+const verifyKey = (s: string, stored: string) => {
+  if (stored.startsWith("scrypt$")) {
+    const parts = stored.split("$");
+    if (parts.length !== 3) return false;
+    const salt = parts[1];
+    const expected = Buffer.from(parts[2], "hex");
+    const actual = scryptSync(s, salt, expected.length);
+    return expected.length === actual.length && timingSafeEqual(expected, actual);
+  }
+  // Legacy compatibility for existing sha256-stored keys.
+  return stored === sha(s);
+};
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const SESSION_DAYS = 7;
 
@@ -145,8 +162,8 @@ export function createPortal(opts: PortalOptions) {
     secret = await opts.store.secret();
     if (!opts.bootstrapKey) return;
     const db = await opts.store.load();
-    const hash = sha(opts.bootstrapKey);
-    if (!db.keys.some((k) => k.hash === hash)) {
+    if (!db.keys.some((k) => verifyKey(opts.bootstrapKey, k.hash))) {
+      const hash = hashKey(opts.bootstrapKey);
       await opts.store.putUser({ id: "bootstrap", login: "preview", name: "Preview key", avatar: "", created: new Date().toISOString() });
       await opts.store.addKey({ id: randomBytes(6).toString("hex"), userId: "bootstrap", name: "preview", hash, prefix: opts.bootstrapKey.slice(0, 5), last4: opts.bootstrapKey.slice(-4), created: new Date().toISOString(), lastUsed: null, requests: 0, input: 0, output: 0, revoked: false });
     }
@@ -427,7 +444,7 @@ export function createPortal(opts: PortalOptions) {
       const sendStream = (s: ReadableStream<Uint8Array>) => co ? new Response(cogitoFrames(s, cogitoLevel(req)), { headers: COGITO_HEADERS }) : new Response(s, { headers: SSE_HEADERS });
       const db = await opts.store.load();
       const m = /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "") ?? (opts.agent ? /^(.+)$/.exec(req.headers.get("x-api-key") ?? "") : null);
-      const key = m ? db.keys.find((k) => !k.revoked && k.hash === sha(m[1])) : undefined;
+      const key = m ? db.keys.find((k) => !k.revoked && verifyKey(m[1], k.hash)) : undefined;
       if (path === "/v1/images/generate") {
         if (!key) return imageError(401, "invalid_api_key", "invalid or missing API key");
         return opts.images ? imageDraw(req, opts.images) : json(404, { error: { message: "not found" } });
