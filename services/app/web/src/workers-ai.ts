@@ -26,7 +26,7 @@ const PROBE_DOWN_LOG = "workers ai probe: the Workers AI binding is unreachable"
  *  10,000 a day. A cache miss every 15 s would therefore be up to 5,760 calls, over half of it. Real calls are spaced
  *  by `minIntervalMs` (60 s by default: at most 1,440 a day, about 14% of the free allowance) and the last answer is
  *  reused inside that window, so the probe spends a bounded number of neurons instead of the whole budget. */
-export function workersAiProbe(ai: AiBinding, model: string, opts: { minIntervalMs?: number; now?: () => number } = {}) {
+export function workersAiProbe(ai: AiBinding, model: string, opts: { minIntervalMs?: number; now?: () => number; backup?: (signal: AbortSignal) => Promise<boolean> } = {}) {
   const minIntervalMs = opts.minIntervalMs ?? 60_000;
   const now = opts.now ?? (() => Date.now());
   let lastAt = Number.NEGATIVE_INFINITY;
@@ -40,8 +40,10 @@ export function workersAiProbe(ai: AiBinding, model: string, opts: { minInterval
     } catch (e) {
       const message = (e as Error)?.message ?? String(e);
       // A used-up free allowance is a limit, not a broken binding: say which one it was, and never the upstream text.
-      console.warn(/\b4006\b|daily free allocation/i.test(message) ? PROBE_QUOTA_LOG : PROBE_DOWN_LOG);
-      lastOk = false;
+      const quota = /\b4006\b|daily free allocation/i.test(message);
+      console.warn(quota ? PROBE_QUOTA_LOG : PROBE_DOWN_LOG);
+      // Past the allowance the calls run on the free backup (backup.ts), so the service is up when that one is.
+      lastOk = quota && opts.backup ? await opts.backup(signal) : false;
     }
     return lastOk;
   };

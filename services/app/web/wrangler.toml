@@ -38,6 +38,9 @@ AGENT_DAILY_LIMIT = "2000"
 # When Workers AI is out of its free allowance the same call runs on OpenRouter (free model with images + tools). Secret OPENROUTER_API_KEY
 # (bunx wrangler@4 secret put OPENROUTER_API_KEY); without it nothing changes. Free keys get a small daily request count from OpenRouter.
 AGENT_FALLBACK_MODEL = "google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-super-vl:free,inclusionai/ling-3.2-flash:free,particle-ai/particle-1:free"
+# /v1/chat/completions uses the same free models when the free allowance or the shared limits below are used up (src/backup.ts):
+# this many extra requests a day for all keys, on top of DAILY_LIMIT.
+BACKUP_DAILY_LIMIT = "100"
 # The same model without a key (POST /v1/guest/messages, src/guest.ts): Flisk Control and Flisk Browser use it, so they work when first opened.
 # Text only, 32 KB and 700 answer tokens at most. GUEST_DAILY_LIMIT: requests a visitor a day. GUEST_DAILY_REQUESTS: for everybody a day ("0" turns it off).
 # GUEST_DAILY_NEURONS: its part of the account's free allowance (a request costs about 30 to 70); past it only the free OpenRouter models above answer.
