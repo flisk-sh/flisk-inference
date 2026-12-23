@@ -1,0 +1,3 @@
+# One privacy notice for every Flisk site (flisk-sh/gel ADR 0023).
+/privacy https://flisk.si/privacy/ 301
+/privacy/ https://flisk.si/privacy/ 301
