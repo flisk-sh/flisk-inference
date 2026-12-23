@@ -95,7 +95,7 @@ describe("privacy page", () => {
 		for (const t of md.matchAll(/^\| `([^`]+)`/gm)) expect(privacy, t[1]).toContain(`<code>${t[1].replace(/&/g, "&amp;")}</code>`);
 	});
 	it("is linked from the footer with the shared terms, in English and (through the same footer) Chinese", () => {
-		expect(html).toContain('h("a",{href:"/privacy"},"Privacy")');
+		expect(html).toContain('h("a",{href:"https://flisk.si/privacy/"},"Privacy")');
 		expect(html).toContain('h("a",{href:"https://flisk.si/terms/"},"Terms")');
 		expect(html).toContain('"Privacy":"隐私"');
 	});
