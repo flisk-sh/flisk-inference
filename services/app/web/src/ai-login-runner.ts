@@ -1,3 +1,4 @@
+// gel:no-site-chrome runs inside another site's frame
 // GET /ai-login: the page between an app and the bridge on the person's computer (ai-logins.ts). It does two jobs:
 //   Opened by the link the bridge prints (/ai-login#pair=<token>): asks, then keeps the token in this origin's storage.
 //   In an app's hidden iframe (allow="loopback-network"): answers the same messages as /browser-model, so the app never sees the token.

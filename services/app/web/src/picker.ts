@@ -1,3 +1,4 @@
+// gel:no-site-chrome runs inside another site's frame
 import { PICKER_LOGOS } from "./picker-logos";
 // The model picker. `/picker` is a small page any *.flisk.si site can put in an iframe, and `/picker.js` is the script that does it:
 //   <div id="m"></div><script src="https://inference.flisk.si/picker.js"></script>
