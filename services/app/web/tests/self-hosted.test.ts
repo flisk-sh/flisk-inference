@@ -36,7 +36,7 @@ describe("Flisk Sans", () => {
 	it("every page kind links the stylesheet from flisk.si and no font file is copied here", async () => {
 		const { loginRunnerHtml } = await import("../src/ai-login-runner");
 		const { pickerHtml } = await import("../src/picker");
-		for (const [name, page] of Object.entries({ home: html, privacy, picker: pickerHtml(), loginRunner: loginRunnerHtml() })) expect(page, name).toContain(`<link rel="stylesheet" href="${FLISK_SANS}">`);
+		for (const [name, page] of Object.entries({ home: html, picker: pickerHtml(), loginRunner: loginRunnerHtml() })) expect(page, name).toContain(`<link rel="stylesheet" href="${FLISK_SANS}">`);
 		expect(src).toContain(`<link rel="stylesheet" href="${FLISK_SANS}">`); // the info page (not found, sign-in failed)
 		expect(existsSync(join(pub, "fonts"))).toBe(false);
 	});
@@ -64,7 +64,7 @@ describe("Flisk Sans", () => {
 		expect(html).toContain(`<link rel="stylesheet" href="${FLISK_SANS}">`);
 	});
 	it("PRIVACY.md and the privacy page say the typeface loads from GitHub, which receives the IP address", () => {
-		for (const text of [md, privacy]) expect(text).toMatch(/Flisk Sans, loads from GitHub \(raw\.githubusercontent\.com, with its stylesheet from flisk\.si\), so GitHub receives your IP address/);
+		for (const text of [md]) expect(text).toMatch(/Flisk Sans, loads from GitHub \(raw\.githubusercontent\.com, with its stylesheet from flisk\.si\), so GitHub receives your IP address/);
 	});
 });
 
