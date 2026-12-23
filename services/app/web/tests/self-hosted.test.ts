@@ -6,14 +6,13 @@ import { join } from "node:path";
 const pub = join(import.meta.dir, "..", "public");
 const root = join(import.meta.dir, "..", "..", "..", "..");
 const html = readFileSync(join(pub, "index.html"), "utf-8");
-const privacy = readFileSync(join(pub, "privacy.html"), "utf-8");
 const wrangler = readFileSync(join(import.meta.dir, "..", "wrangler.toml"), "utf-8");
 const md = readFileSync(join(root, "PRIVACY.md"), "utf-8");
 const src = readdirSync(join(import.meta.dir, "..", "src")).filter((f) => /\.(ts|js)$/.test(f)).map((f) => readFileSync(join(import.meta.dir, "..", "src", f), "utf-8")).join("\n");
 
 describe("no Google Fonts and no cdnjs", () => {
 	it("the pages name neither host", () => {
-		for (const page of [html, privacy]) expect(page).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com/);
+		for (const page of [html]) expect(page).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com/);
 	});
 	it("every stylesheet and script of the home page that starts with / exists in public/", () => {
 		const own = [...html.matchAll(/<(?:link rel="stylesheet" href|script src)="(\/[^"]+)"/g)].map((m) => m[1]);
@@ -45,13 +44,11 @@ describe("Flisk Sans", () => {
 		expect(html).toContain('--display:"Flisk Sans",');
 		expect(html).toMatch(/h1,h2\{font-family:var\(--display\);font-weight:450;letter-spacing:-\.016em\}/);
 		expect(html).not.toMatch(/Fraunces|Satoshi|Georgia/);
-		expect(privacy).toContain('font:16px/1.6 "Flisk Sans",');
 	});
 	it("CSP of every page with its own policy allows flisk.si styles and raw.githubusercontent.com fonts", async () => {
 		const { LOGIN_RUNNER_CSP } = await import("../src/ai-login-runner");
 		const headers = readFileSync(join(pub, "_headers"), "utf-8");
-		const privacyCsp = /\/privacy\n(?:  .+\n)*  (Content-Security-Policy: .+)/.exec(headers)![1];
-		for (const csp of [privacyCsp, LOGIN_RUNNER_CSP]) {
+		for (const csp of [LOGIN_RUNNER_CSP]) {
 			expect(csp).toMatch(/style-src [^;]*https:\/\/flisk\.si/);
 			expect(csp).toMatch(/font-src [^;]*https:\/\/raw\.githubusercontent\.com/);
 		}
@@ -63,7 +60,7 @@ describe("Flisk Sans", () => {
 		expect(html).toContain("JetBrains Mono");
 		expect(html).toContain(`<link rel="stylesheet" href="${FLISK_SANS}">`);
 	});
-	it("PRIVACY.md and the privacy page say the typeface loads from GitHub, which receives the IP address", () => {
+	it("PRIVACY.md says the typeface loads from GitHub, which receives the IP address", () => {
 		for (const text of [md]) expect(text).toMatch(/Flisk Sans, loads from GitHub \(raw\.githubusercontent\.com, with its stylesheet from flisk\.si\), so GitHub receives your IP address/);
 	});
 });
@@ -83,9 +80,8 @@ describe("static files are served without the Worker", () => {
 });
 
 describe("privacy page", () => {
-	it("is made from PRIVACY.md (the title and every table row key are on it)", () => {
-		expect(privacy).toContain("<h1>Privacy</h1>");
-		for (const t of md.matchAll(/^\| `([^`]+)`/gm)) expect(privacy, t[1]).toContain(`<code>${t[1].replace(/&/g, "&amp;")}</code>`);
+	it("is the shared notice: the old address goes there", () => {
+		expect(readFileSync(join(pub, "_redirects"), "utf-8")).toContain("/privacy https://flisk.si/privacy/ 301");
 	});
 	it("is linked from the footer with the shared terms, in English and (through the same footer) Chinese", () => {
 		expect(html).toContain('h("a",{href:"https://flisk.si/privacy/"},"Privacy")');
