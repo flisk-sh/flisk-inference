@@ -1,4 +1,4 @@
-// The home page and the privacy page ask no outside host for fonts or code, and the files they need are in public/ (docs: PRIVACY.md).
+// The pages ask no Google Fonts or cdnjs; the typefaces (Flisk Sans, JetBrains Mono) come from flisk.si and GitHub, highlight.js is in public/ (docs: PRIVACY.md).
 import { describe, expect, it } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,24 +17,13 @@ describe("no Google Fonts and no cdnjs", () => {
 	});
 	it("every stylesheet and script of the home page that starts with / exists in public/", () => {
 		const own = [...html.matchAll(/<(?:link rel="stylesheet" href|script src)="(\/[^"]+)"/g)].map((m) => m[1]);
-		expect(own.length).toBeGreaterThanOrEqual(3);
+		expect(own.length).toBeGreaterThanOrEqual(1);
 		for (const p of own) expect(existsSync(join(pub, p)), p).toBe(true);
 	});
-	it("every font file named by the font stylesheets exists, and each family has its licence", () => {
-		const sheets = [...html.matchAll(/href="(\/fonts\/[^"]+\.css)"/g)].map((m) => m[1]);
-		expect(sheets.length).toBe(2);
-		const families = new Set<string>();
-		for (const s of sheets) {
-			const css = readFileSync(join(pub, s), "utf-8");
-			for (const m of css.matchAll(/url\(([^)]+\.woff2)\)/g)) expect(existsSync(join(pub, "fonts", m[1])), m[1]).toBe(true);
-			for (const m of css.matchAll(/font-family:\s*'([^']+)'/g)) families.add(m[1].toLowerCase().replace(/\s/g, ""));
-			expect(css).toContain("font-display: swap");
-		}
-		expect([...families].sort()).toEqual(["inter", "jetbrainsmono", "spacegrotesk"]);
-		for (const f of families) expect(existsSync(join(pub, "fonts", "licenses", `${f}-OFL.txt`)), f).toBe(true);
-	});
-	it("the Flisk bar's own font link is already there, so the bar adds no Google Fonts link", () => {
-		expect(html).toMatch(/<link rel="stylesheet" href="\/fonts\/[^"]+" data-flisk-bar-font>/);
+	it("no font file or font stylesheet is kept here, the home page links none of its own", () => {
+		expect(existsSync(join(pub, "fonts"))).toBe(false);
+		expect(html).not.toMatch(/href="\/fonts\//);
+		expect(html).not.toContain("data-flisk-bar-font");
 	});
 	it("highlight.js keeps its integrity hash and has its licence", () => {
 		expect(html).toContain('src="/vendor/highlight.js-11.9.0/highlight.min.js" integrity="sha384-F/bZzf7p3Joyp5psL90p/p89AZJsndkSoGwRpXcZhleCWhd8SnRuoYo4d0yirjJp"');
@@ -42,14 +31,14 @@ describe("no Google Fonts and no cdnjs", () => {
 	});
 });
 
-const FLISK_SANS = "https://flisk.si/assets/fonts/flisk-sans.css?v=1";
+const FLISK_SANS = "https://flisk.si/assets/fonts/flisk-sans.css?v=2";
 describe("Flisk Sans", () => {
 	it("every page kind links the stylesheet from flisk.si and no font file is copied here", async () => {
 		const { loginRunnerHtml } = await import("../src/ai-login-runner");
 		const { pickerHtml } = await import("../src/picker");
 		for (const [name, page] of Object.entries({ home: html, privacy, picker: pickerHtml(), loginRunner: loginRunnerHtml() })) expect(page, name).toContain(`<link rel="stylesheet" href="${FLISK_SANS}">`);
 		expect(src).toContain(`<link rel="stylesheet" href="${FLISK_SANS}">`); // the info page (not found, sign-in failed)
-		expect(readdirSync(join(pub, "fonts")).filter((f) => /flisk-?sans|fraunces/i.test(f))).toEqual([]);
+		expect(existsSync(join(pub, "fonts"))).toBe(false);
 	});
 	it("headings and text use Flisk Sans first, headlines at weight 450", () => {
 		expect(html).toContain('--font:"Flisk Sans",');
@@ -70,21 +59,25 @@ describe("Flisk Sans", () => {
 		expect(src).toMatch(/style-src 'self' 'unsafe-inline' https:\/\/flisk\.si https:;/);
 		expect(src).toMatch(/font-src 'self' data: https:\/\/raw\.githubusercontent\.com https:;/);
 	});
+	it("the home page gets JetBrains Mono from the same stylesheet, which declares it", () => {
+		expect(html).toContain("JetBrains Mono");
+		expect(html).toContain(`<link rel="stylesheet" href="${FLISK_SANS}">`);
+	});
 	it("PRIVACY.md and the privacy page say the typeface loads from GitHub, which receives the IP address", () => {
 		for (const text of [md, privacy]) expect(text).toMatch(/Flisk Sans, loads from GitHub \(raw\.githubusercontent\.com, with its stylesheet from flisk\.si\), so GitHub receives your IP address/);
 	});
 });
 
 describe("static files are served without the Worker", () => {
-	it("run_worker_first skips /fonts, /vendor and /privacy", () => {
+	it("run_worker_first skips /vendor and /privacy", () => {
 		const line = /run_worker_first\s*=\s*(\[[^\]]*\])/.exec(wrangler)?.[1];
 		expect(line).toBeTruthy();
 		const list = JSON.parse(line!) as string[];
-		for (const p of ["!/fonts/*", "!/vendor/*", "!/privacy"]) expect(list).toContain(p);
+		for (const p of ["!/vendor/*", "!/privacy"]) expect(list).toContain(p);
 	});
 	it("_headers gives each skipped path a header block", () => {
 		const headers = readFileSync(join(pub, "_headers"), "utf-8");
-		for (const p of ["/privacy", "/fonts/*", "/vendor/*"]) expect(headers).toMatch(new RegExp(`^${p.replaceAll("*", "\\*")}\\n`, "m"));
+		for (const p of ["/privacy", "/vendor/*"]) expect(headers).toMatch(new RegExp(`^${p.replaceAll("*", "\\*")}\\n`, "m"));
 		expect(headers).toMatch(/\/privacy\n(?:  .+\n)*  Content-Security-Policy: default-src 'none'/);
 	});
 });
