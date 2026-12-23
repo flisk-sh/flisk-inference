@@ -1,7 +1,7 @@
 # Headers for the files Cloudflare serves without the Worker (run_worker_first in wrangler.toml skips them). Every other path gets its
 # headers from src/security-headers.ts.
 /privacy
-  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://analytics.flisk.si
+  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline' https://flisk.si; font-src https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://analytics.flisk.si
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Referrer-Policy: strict-origin-when-cross-origin

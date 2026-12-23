@@ -30,7 +30,7 @@ describe("no Google Fonts and no cdnjs", () => {
 			for (const m of css.matchAll(/font-family:\s*'([^']+)'/g)) families.add(m[1].toLowerCase().replace(/\s/g, ""));
 			expect(css).toContain("font-display: swap");
 		}
-		expect([...families].sort()).toEqual(["fraunces", "inter", "jetbrainsmono", "spacegrotesk"]);
+		expect([...families].sort()).toEqual(["inter", "jetbrainsmono", "spacegrotesk"]);
 		for (const f of families) expect(existsSync(join(pub, "fonts", "licenses", `${f}-OFL.txt`)), f).toBe(true);
 	});
 	it("the Flisk bar's own font link is already there, so the bar adds no Google Fonts link", () => {
@@ -39,6 +39,39 @@ describe("no Google Fonts and no cdnjs", () => {
 	it("highlight.js keeps its integrity hash and has its licence", () => {
 		expect(html).toContain('src="/vendor/highlight.js-11.9.0/highlight.min.js" integrity="sha384-F/bZzf7p3Joyp5psL90p/p89AZJsndkSoGwRpXcZhleCWhd8SnRuoYo4d0yirjJp"');
 		expect(existsSync(join(pub, "vendor", "highlight.js-11.9.0", "LICENSE.txt"))).toBe(true);
+	});
+});
+
+const FLISK_SANS = "https://flisk.si/assets/fonts/flisk-sans.css?v=1";
+describe("Flisk Sans", () => {
+	it("every page kind links the stylesheet from flisk.si and no font file is copied here", async () => {
+		const { loginRunnerHtml } = await import("../src/ai-login-runner");
+		const { pickerHtml } = await import("../src/picker");
+		for (const [name, page] of Object.entries({ home: html, privacy, picker: pickerHtml(), loginRunner: loginRunnerHtml() })) expect(page, name).toContain(`<link rel="stylesheet" href="${FLISK_SANS}">`);
+		expect(src).toContain(`<link rel="stylesheet" href="${FLISK_SANS}">`); // the info page (not found, sign-in failed)
+		expect(readdirSync(join(pub, "fonts")).filter((f) => /flisk-?sans|fraunces/i.test(f))).toEqual([]);
+	});
+	it("headings and text use Flisk Sans first, headlines at weight 450", () => {
+		expect(html).toContain('--font:"Flisk Sans",');
+		expect(html).toContain('--display:"Flisk Sans",');
+		expect(html).toMatch(/h1,h2\{font-family:var\(--display\);font-weight:450;letter-spacing:-\.016em\}/);
+		expect(html).not.toMatch(/Fraunces|Satoshi|Georgia/);
+		expect(privacy).toContain('font:16px/1.6 "Flisk Sans",');
+	});
+	it("CSP of every page with its own policy allows flisk.si styles and raw.githubusercontent.com fonts", async () => {
+		const { LOGIN_RUNNER_CSP } = await import("../src/ai-login-runner");
+		const headers = readFileSync(join(pub, "_headers"), "utf-8");
+		const privacyCsp = /\/privacy\n(?:  .+\n)*  (Content-Security-Policy: .+)/.exec(headers)![1];
+		for (const csp of [privacyCsp, LOGIN_RUNNER_CSP]) {
+			expect(csp).toMatch(/style-src [^;]*https:\/\/flisk\.si/);
+			expect(csp).toMatch(/font-src [^;]*https:\/\/raw\.githubusercontent\.com/);
+		}
+		expect(src).toMatch(/style-src 'unsafe-inline' https:\/\/flisk\.si; font-src https:\/\/raw\.githubusercontent\.com; img-src data:/); // the picker
+		expect(src).toMatch(/style-src 'self' 'unsafe-inline' https:\/\/flisk\.si https:;/);
+		expect(src).toMatch(/font-src 'self' data: https:\/\/raw\.githubusercontent\.com https:;/);
+	});
+	it("PRIVACY.md and the privacy page say the typeface loads from GitHub, which receives the IP address", () => {
+		for (const text of [md, privacy]) expect(text).toMatch(/Flisk Sans, loads from GitHub \(raw\.githubusercontent\.com, with its stylesheet from flisk\.si\), so GitHub receives your IP address/);
 	});
 });
 
