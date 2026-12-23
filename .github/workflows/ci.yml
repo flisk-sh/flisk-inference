@@ -34,6 +34,8 @@ jobs:
         working-directory: .
         run: node scripts/check-package-metadata.mjs
       - run: bun install --ignore-scripts --frozen-lockfile
+      - name: The shared service-token file is the one in flisk-sh/connectors
+        run: node scripts/sync-service-jwt.mjs --check
       - run: bun run typecheck
       - run: bun test
       - name: Root smoke tests
