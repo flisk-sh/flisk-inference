@@ -89,7 +89,7 @@ function page(BRIDGE: string, APPS: string[]) {
 }
 
 export const loginRunnerHtml = (): string => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>AI login</title>
-<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">
+<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2">
 <style>body{font:17px/1.5 "Flisk Sans",system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#1b1b18;background:#f7f6f2}button{font:inherit;padding:.6rem 1.2rem}</style>
 <main id="top" hidden><h1>AI login</h1><p id="m" role="status"></p><button id="b" hidden>Connect</button><p><a href="${LOGIN_APPS[0]}">Back to chat</a></p></main>
 <script>var __name=function(f){return f};(${page.toString()})(${JSON.stringify(BRIDGE_URL)},${JSON.stringify(LOGIN_APPS)})</script></html>`;

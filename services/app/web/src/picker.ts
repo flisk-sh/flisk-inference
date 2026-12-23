@@ -32,7 +32,7 @@ window.FliskPicker={mount:function(target,opts){
 const FLISK_LOGO = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJGbGlzayBJbmZlcmVuY2UiPjx0aXRsZT5GbGlzayBJbmZlcmVuY2U8L3RpdGxlPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSIjMGYxNDI2Ii8+PHJlY3QgeD0iMjAiIHk9IjIwIiB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHJ4PSI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNmYmZhZjciIHN0cm9rZS13aWR0aD0iNCIvPjxyZWN0IHg9IjI4IiB5PSIyOCIgd2lkdGg9IjgiIGhlaWdodD0iOCIgcng9IjEuNSIgZmlsbD0iIzZmZjBhZSIvPjxwYXRoIGQ9Ik0yOCAxMXY5TTM2IDExdjlNMjggNDR2OU0zNiA0NHY5TTExIDI4aDlNMTEgMzZoOU00NCAyOGg5TTQ0IDM2aDkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZiZmFmNyIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPgo=";
 export function pickerHtml(): string {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Choose your model</title>
-<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">
+<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2">
 <style>:root{color-scheme:light dark;--bg:#F7F6F2;--panel:#fff;--line:#E3E0D6;--line2:#D3D0C5;--ink:#1B1B18;--dim:#5C5A52;--soft:#6B6960;--green:#2F7D4A;--tint:#EAF3DE;--red:#B42318;--r:6px;--mono:ui-monospace,Menlo,monospace}
 @media(prefers-color-scheme:dark){:root{--bg:#161614;--panel:#1F1F1C;--line:#2E2D28;--line2:#3D3C35;--ink:#F1EFE8;--dim:#B8B5A8;--soft:#9A988E;--green:#3E9A5E;--tint:#1F3326;--red:#F2746B}}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Flisk Sans",system-ui,-apple-system,sans-serif}body{padding:10px}
