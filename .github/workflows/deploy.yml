@@ -1,7 +1,7 @@
 name: Deploy
 
 # Deploys inference.flisk.si (Cloudflare Worker + D1). Needs the repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
-# Typecheck and tests run in CI on the same commit; this job installs no dependencies. Order matters: D1 migrations are applied to the remote database BEFORE the new code is deployed.
+# Typecheck and tests run in CI on the same commit; this job installs only what the Worker imports. Order matters: D1 migrations are applied to the remote database BEFORE the new code is deployed.
 on:
   push:
     branches: [main]
@@ -35,6 +35,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.4.3
+      - run: bun install --ignore-scripts --frozen-lockfile
       - name: Cloudflare credentials are set
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

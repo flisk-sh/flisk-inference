@@ -16,6 +16,7 @@ import { fallbackConfig } from "./fallback";
 import { createGuest, d1GuestCounter } from "./guest";
 import { createGuestSpeech, groqSpeech } from "./guest-speech";
 import { createPortal } from "./portal";
+import { personRoutes } from "./person";
 import { withSecurityHeaders } from "./security-headers";
 import { callEvents, sendTrace, type TraceEnv } from "./trace";
 import { type AiBinding, parseModelfile, workersAiProbe, workersAiUpstream } from "./workers-ai";
@@ -65,7 +66,8 @@ export default {
     const started = Date.now();
     let res: Response;
     try {
-      res = await handle(req, env);
+      // account.flisk.si: a person downloads or deletes their data (src/person.ts).
+      res = (await personRoutes(req, env)) ?? (await handle(req, env));
     } catch (e) {
       const t = sendTrace(env, { route: new URL(req.url).pathname, kind: "error", why: `the Worker threw: ${String((e as Error)?.message ?? e).slice(0, 150)}`, ms: Date.now() - started });
       if (ctx) ctx.waitUntil(t); else await t;
