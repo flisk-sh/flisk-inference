@@ -306,7 +306,7 @@ export function createPortal(opts: PortalOptions) {
     // The model picker: a small page that other *.flisk.si sites put in an iframe (frame-ancestors below), and the script that does it.
     if (read && opts.ownProviders && path === "/picker")
       return bodyFor(new Response(pickerHtml(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store",
-        "content-security-policy": "default-src 'none'; script-src 'unsafe-inline' https://flisk.si https://flisk.sh; style-src 'unsafe-inline' https://flisk.si; font-src https://raw.githubusercontent.com; img-src data: https://flisk.si; connect-src 'self' https://analytics.flisk.si; form-action 'none'; base-uri 'none'; frame-ancestors https://*.flisk.si https://flisk.si" } }));
+        "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://flisk.si; font-src https://raw.githubusercontent.com; img-src data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors https://*.flisk.si https://flisk.si" } }));
     if (read && opts.ownProviders && path === "/picker.js")
       return bodyFor(new Response(PICKER_JS(opts.publicUrl), { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } }));
     if (req.method === "GET" && path === "/api/status") {
