@@ -1,3 +1,4 @@
+// gel:no-site-chrome runs inside another site's frame
 // The runner page for models that run in the visitor's tab (see browser-models.ts). Flisk apps put it in a hidden iframe:
 //   <iframe src="https://inference.flisk.si/browser-model" allow="webgpu" hidden></iframe>
 // and talk to it with postMessage. It lives here, on inference's own origin, so the engine and the model's weights never run
