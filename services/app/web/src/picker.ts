@@ -32,15 +32,16 @@ window.FliskPicker={mount:function(target,opts){
 const FLISK_LOGO = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJGbGlzayBJbmZlcmVuY2UiPjx0aXRsZT5GbGlzayBJbmZlcmVuY2U8L3RpdGxlPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSIjMGYxNDI2Ii8+PHJlY3QgeD0iMjAiIHk9IjIwIiB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHJ4PSI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNmYmZhZjciIHN0cm9rZS13aWR0aD0iNCIvPjxyZWN0IHg9IjI4IiB5PSIyOCIgd2lkdGg9IjgiIGhlaWdodD0iOCIgcng9IjEuNSIgZmlsbD0iIzZmZjBhZSIvPjxwYXRoIGQ9Ik0yOCAxMXY5TTM2IDExdjlNMjggNDR2OU0zNiA0NHY5TTExIDI4aDlNMTEgMzZoOU00NCAyOGg5TTQ0IDM2aDkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZiZmFmNyIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPgo=";
 export function pickerHtml(): string {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Choose your model</title>
-<style>:root{color-scheme:light dark;--bg:#F7F6F2;--panel:#fff;--line:#E3E0D6;--line2:#D3D0C5;--ink:#1B1B18;--dim:#6B6960;--soft:#9A988E;--green:#2F7D4A;--tint:#EAF3DE;--red:#B42318;--r:6px;--mono:ui-monospace,Menlo,monospace}
-@media(prefers-color-scheme:dark){:root{--bg:#161614;--panel:#1F1F1C;--line:#2E2D28;--line2:#3D3C35;--ink:#F1EFE8;--dim:#A8A598;--soft:#7C7A70;--green:#3E9A5E;--tint:#1F3326;--red:#F2746B}}
-*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,sans-serif}body{padding:10px}
+<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">
+<style>:root{color-scheme:light dark;--bg:#F7F6F2;--panel:#fff;--line:#E3E0D6;--line2:#D3D0C5;--ink:#1B1B18;--dim:#5C5A52;--soft:#6B6960;--green:#2F7D4A;--tint:#EAF3DE;--red:#B42318;--r:6px;--mono:ui-monospace,Menlo,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#161614;--panel:#1F1F1C;--line:#2E2D28;--line2:#3D3C35;--ink:#F1EFE8;--dim:#B8B5A8;--soft:#9A988E;--green:#3E9A5E;--tint:#1F3326;--red:#F2746B}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Flisk Sans",system-ui,-apple-system,sans-serif}body{padding:10px}
 .pop{background:var(--panel);border:1px solid var(--line2);border-radius:var(--r);overflow:hidden}
 .ps{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);color:var(--soft)}
-.ps input{flex:1;border:0;outline:0;font:14px system-ui,sans-serif;background:transparent;color:var(--ink);min-width:0}
+.ps input{flex:1;border:0;outline:0;font:14px "Flisk Sans",system-ui,sans-serif;background:transparent;color:var(--ink);min-width:0}
 .pgrid{display:grid;grid-template-columns:78px minmax(0,1fr);height:300px}
 .rail{border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;overflow:auto}
-.rail button{width:68px;border-radius:var(--r);border:1px solid transparent;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;padding:6px 2px;font:11px/1.2 system-ui,sans-serif;color:var(--dim)}
+.rail button{width:68px;border-radius:var(--r);border:1px solid transparent;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;padding:6px 2px;font:11px/1.2 "Flisk Sans",system-ui,sans-serif;color:var(--dim)}
 .rail button>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rail button:hover{background:var(--bg)}.rail button[aria-pressed=true]{background:var(--tint);color:var(--ink)}
 .lg{width:28px;height:28px;border-radius:var(--r);background:#fff;border:1px solid var(--line);display:inline-grid;place-items:center;flex:none;overflow:hidden}.lg img{width:70%;height:70%;object-fit:contain}
@@ -55,7 +56,7 @@ export function pickerHtml(): string {
 .mgroup{font-size:12px;color:var(--soft);padding:8px 10px 2px}
 #own{border-top:1px solid var(--line);padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}#own[hidden]{display:none}
 #own label{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
-#own input{width:100%;padding:9px 11px;border:1px solid var(--line2);background:var(--panel);color:inherit;font:14px system-ui,sans-serif;border-radius:var(--r)}
+#own input{width:100%;padding:9px 11px;border:1px solid var(--line2);background:var(--panel);color:inherit;font:14px "Flisk Sans",system-ui,sans-serif;border-radius:var(--r)}
 .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 button.go{background:var(--green);color:#fff;border:0;border-radius:var(--r);font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:10px 18px;cursor:pointer}
 button.g{background:transparent;color:inherit;border:1px solid var(--line2);border-radius:var(--r);font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:9px 14px;cursor:pointer}

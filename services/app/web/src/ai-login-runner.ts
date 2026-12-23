@@ -7,7 +7,7 @@
 //                   { ..., id, ev: "error", error }
 import { BRIDGE_URL, LOGIN_APPS } from "./ai-logins";
 
-export const LOGIN_RUNNER_CSP = `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src ${BRIDGE_URL}; form-action 'none'; base-uri 'none'; frame-ancestors ${LOGIN_APPS.join(" ")}`;
+export const LOGIN_RUNNER_CSP = `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://flisk.si; font-src https://raw.githubusercontent.com; connect-src ${BRIDGE_URL}; form-action 'none'; base-uri 'none'; frame-ancestors ${LOGIN_APPS.join(" ")}`;
 
 // Runs in the page, as the text of this function: it may use only its arguments and the browser. (The Worker's bundler wraps
 // functions in a helper called __name, so the page defines one.)
@@ -89,7 +89,8 @@ function page(BRIDGE: string, APPS: string[]) {
 }
 
 export const loginRunnerHtml = (): string => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>AI login</title>
-<style>body{font:17px/1.5 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#1b1b18;background:#f7f6f2}button{font:inherit;padding:.6rem 1.2rem}</style>
+<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">
+<style>body{font:17px/1.5 "Flisk Sans",system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#1b1b18;background:#f7f6f2}button{font:inherit;padding:.6rem 1.2rem}</style>
 <main id="top" hidden><h1>AI login</h1><p id="m" role="status"></p><button id="b" hidden>Connect</button><p><a href="${LOGIN_APPS[0]}">Back to chat</a></p></main>
 <script>var __name=function(f){return f};(${page.toString()})(${JSON.stringify(BRIDGE_URL)},${JSON.stringify(LOGIN_APPS)})</script></html>`;
 

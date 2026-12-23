@@ -127,9 +127,9 @@ const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 // A small page in the site's style for the few answers a person sees outside the app: not found, sign-in failed, not invited.
 // `title`, `text` and the link are escaped here; callers pass plain text.
 function infoPage(name: string, title: string, text: string, link: [string, string], status: number): Response {
-  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · ${esc(name)}</title>${ICON_LINKS}
-<style>:root{color-scheme:light dark}body{margin:0;font:16px/1.55 system-ui,sans-serif;background:#eeece5;color:#121212}main{max-width:34rem;margin:14vh auto;padding:28px;border:1px solid rgba(18,18,18,.82);background:#f6f4ee}
-small{font:600 11px ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;color:#6a6a70}h1{font:800 34px/1.05 Georgia,serif;letter-spacing:-.02em;margin:10px 0 12px}p{color:#3d3d42;margin:0 0 22px}
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · ${esc(name)}</title>${ICON_LINKS}<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">
+<style>:root{color-scheme:light dark}body{margin:0;font:16px/1.55 "Flisk Sans",system-ui,sans-serif;background:#eeece5;color:#121212}main{max-width:34rem;margin:14vh auto;padding:28px;border:1px solid rgba(18,18,18,.82);background:#f6f4ee}
+small{font:600 11px ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;color:#585860}h1{font:450 34px/1.05 "Flisk Sans",system-ui,sans-serif;letter-spacing:-.016em;margin:10px 0 12px}p{color:#3d3d42;margin:0 0 22px}
 a{display:inline-block;background:#22c55e;color:#04120a;font:600 12px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;padding:12px 20px;text-decoration:none}
 .skip-link{position:absolute;left:-9999px;top:0;z-index:100;background:#f6f4ee;color:#121212;border:1px solid rgba(18,18,18,.82)}.skip-link:focus{left:12px;top:12px;outline:2px solid #22c55e;outline-offset:2px}
 @media(prefers-color-scheme:dark){body{background:#0b0b0d;color:#ececf1}main{background:#111114;border-color:rgba(255,255,255,.62)}p{color:rgba(236,236,241,.68)}.skip-link{background:#111114;color:#ececf1;border-color:rgba(255,255,255,.62)}}</style>
@@ -306,7 +306,7 @@ export function createPortal(opts: PortalOptions) {
     // The model picker: a small page that other *.flisk.si sites put in an iframe (frame-ancestors below), and the script that does it.
     if (read && opts.ownProviders && path === "/picker")
       return bodyFor(new Response(pickerHtml(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store",
-        "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors https://*.flisk.si https://flisk.si" } }));
+        "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://flisk.si; font-src https://raw.githubusercontent.com; img-src data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors https://*.flisk.si https://flisk.si" } }));
     if (read && opts.ownProviders && path === "/picker.js")
       return bodyFor(new Response(PICKER_JS(opts.publicUrl), { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } }));
     if (req.method === "GET" && path === "/api/status") {
