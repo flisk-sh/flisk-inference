@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Hosted model inference portal for the Flisk platform.",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/flisk-sh/flisk-inference.git"
