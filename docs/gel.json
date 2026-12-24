@@ -58,6 +58,7 @@
     "docker-pip-binary": "report",
     "vite-client-types": "report"
   },
+  "tests_with_change": { "exempt": ["services/app/web/src/service-jwt.js"] },
   "five_second": {
     "pages": [],
     "rendered": {

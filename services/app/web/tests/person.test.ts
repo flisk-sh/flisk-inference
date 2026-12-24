@@ -45,7 +45,7 @@ const count = (sql: Database, table: string, column: string, id: string) =>
 const kept = (sql: Database, id: string) => TABLES.map(([t, c]) => count(sql, t, c, id));
 
 async function ask(env: ReturnType<typeof newEnv>["env"], method: string, { githubId = 7, action = method === "GET" ? "person_read" : "person_delete", path = "/person-data", why = "person" } = {}) {
-  const token = await signServiceJwt({ iss: "account", kid: KID, aud: ORIGIN, login: "octo", githubId, action, why, mode: undefined }, PRIVATE, Date.now() / 1000);
+  const token = await signServiceJwt({ iss: "account", kid: KID, aud: ORIGIN, login: "octo", githubId, action, why }, PRIVATE, Date.now() / 1000);
   return (await personRoutes(new Request(`${ORIGIN}${path}`, { method, headers: { authorization: `Bearer ${token}` } }), env))!;
 }
 async function quiet<T>(run: () => Promise<T>): Promise<T> {
