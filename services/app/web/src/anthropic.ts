@@ -122,6 +122,11 @@ export const anthropicError = (status: number, message: string, type = "invalid_
 
 /** The model behind /v1/messages: one model that reads images and calls tools, whatever name the caller sends. Workers AI first; when it
  *  fails (its free daily allowance is used up, error 4006) the same request goes to OpenRouter, which takes the OpenAI body as it is. */
+// Several free backup models think before they answer, and those notes count as answer tokens. With a small limit nothing is left for the
+// answer: it comes back empty, or stops after one word. So a backup gets this much on top of what the caller asked for.
+const THINKING_TOKENS = 1000;
+const saysNothing = (res: OaiResult) => (openAIToAnthropic(res, "").content as Json[]).every((b) => b.type === "text" && !b.text);
+
 export function agentUpstream(opts: { ai: AiBinding; model: string; publicModel: string; maxTokens?: number; fallback?: { key: string; model: string | string[]; url?: string; fetchImpl?: typeof fetch } }) {
   const cap = opts.maxTokens ?? 4096;
   return async (anthropicBody: Json, signal?: AbortSignal, how: { backupOnly?: boolean } = {}): Promise<{ ok: true; message: Json; backup: boolean; usage: { prompt_tokens: number; completion_tokens: number } } | { ok: false; status: number; message: string }> => {
@@ -140,9 +145,14 @@ export function agentUpstream(opts: { ai: AiBinding; model: string; publicModel:
           const r = await (opts.fallback.fetchImpl ?? fetch)(opts.fallback.url ?? "https://openrouter.ai/api/v1/chat/completions", {
             method: "POST", signal,
             headers: { "content-type": "application/json", authorization: `Bearer ${opts.fallback.key}`, "x-title": "Flisk Inference" },
-            body: JSON.stringify({ ...input, model }),
+            body: JSON.stringify({ ...input, max_tokens: Number(input.max_tokens) + THINKING_TOKENS, model }),
           });
-          if (r.ok) { res = (await r.json()) as OaiResult; break; }
+          if (r.ok) {
+            const answer = (await r.json()) as OaiResult;
+            if (!saysNothing(answer)) { res = answer; break; }
+            failure += `; ${model} answered nothing`;
+            continue;
+          }
           failure += `; ${model} answered ${r.status}`;
         } catch (e) { failure += `; ${model} failed: ${(e as Error).message}`; }
       }

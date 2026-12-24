@@ -149,6 +149,21 @@ describe("agentUpstream fallback", () => {
     expect(e.ok).toBe(false);
     expect(JSON.stringify(e)).not.toContain("SECRET");
   });
+  it("goes past a free model that spent its tokens on thinking, and gives each room to think", async () => {
+    const asked: Array<{ model: string; max_tokens: number }> = [];
+    const says = (content: string, finish_reason: string) => Response.json({ choices: [{ message: { content }, finish_reason }], usage: { prompt_tokens: 1, completion_tokens: 120 } });
+    const up = (answers: Record<string, Response>) => agentUpstream({ ai: down, model: "m", publicModel: "pub", fallback: { key: "k", model: ["thinks:free", "b:free"], fetchImpl: (async (_u: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { model: string; max_tokens: number };
+      asked.push({ model: body.model, max_tokens: body.max_tokens });
+      return answers[body.model]!;
+    }) as unknown as typeof fetch } });
+    const ask = { max_tokens: 120, messages: [{ role: "user", content: "How much is a haircut?" }] };
+    const r = await up({ "thinks:free": says("<think>25, I think</think>", "length"), "b:free": says("25 euro.", "stop") })(ask);
+    expect(r.ok && (r.message.content as Array<{ text: string }>)[0]!.text).toBe("25 euro.");
+    expect(asked).toEqual([{ model: "thinks:free", max_tokens: 1120 }, { model: "b:free", max_tokens: 1120 }]);
+    // Nobody said anything: a failure the caller can handle, never an empty answer that looks like a good one.
+    expect((await up({ "thinks:free": says("", "length"), "b:free": says("", "length") })(ask)).ok).toBe(false);
+  });
   it("fails as before without a fallback", async () => {
     const r = await agentUpstream({ ai: down, model: "m", publicModel: "pub" })(body);
     expect(r.ok).toBe(false);
