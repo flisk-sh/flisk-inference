@@ -45,7 +45,7 @@ const count = (sql: Database, table: string, column: string, id: string) =>
 const kept = (sql: Database, id: string) => TABLES.map(([t, c]) => count(sql, t, c, id));
 
 async function ask(env: ReturnType<typeof newEnv>["env"], method: string, { githubId = 7, action = method === "GET" ? "person_read" : "person_delete", path = "/person-data", why = "person" } = {}) {
-  const token = await signServiceJwt({ iss: "account", kid: KID, aud: ORIGIN, login: "octo", githubId, action, why }, PRIVATE, Date.now() / 1000);
+  const token = await signServiceJwt({ iss: "account", kid: KID, aud: ORIGIN, login: "octo", githubId, action, why, mode: undefined }, PRIVATE, Date.now() / 1000);
   return (await personRoutes(new Request(`${ORIGIN}${path}`, { method, headers: { authorization: `Bearer ${token}` } }), env))!;
 }
 async function quiet<T>(run: () => Promise<T>): Promise<T> {
@@ -83,6 +83,15 @@ describe("GET /person-data", () => {
 });
 
 describe("DELETE /person-data", () => {
+  it("is refused for a practice session, which has no person", async () => {
+    const { sql, env } = newEnv();
+    seed(sql, "7", "octo");
+    const token = await signServiceJwt({ iss: "account", kid: KID, aud: ORIGIN, login: "practice-0123456789ab", githubId: undefined, action: "person_delete", why: "person", mode: "practice" }, PRIVATE, Date.now() / 1000);
+    const res = await quiet(async () => (await personRoutes(new Request(`${ORIGIN}/person-data`, { method: "DELETE", headers: { authorization: `Bearer ${token}` } }), env))!);
+    expect(res.status).toBe(401);
+    expect(kept(sql, "7")).toEqual(TABLES.map(() => 1));
+  });
+
   it("ends the person's keys, drops their AI key, and touches only inference's rows of theirs", async () => {
     const { sql, env } = newEnv();
     seed(sql, "7", "octo");
