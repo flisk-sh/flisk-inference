@@ -1,7 +1,7 @@
+# inference.flisk.si deploys itself on every push to main that changes the Worker. The steps are shared: flisk-sh/.github
+# deploy-worker.yml (tests, D1 migrations before the new code, deploy, live check, rollback when the check fails).
 name: Deploy
 
-# Deploys inference.flisk.si (Cloudflare Worker + D1). Needs the repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
-# Typecheck and tests run in CI on the same commit; this job installs only what the Worker imports. Order matters: D1 migrations are applied to the remote database BEFORE the new code is deployed.
 on:
   push:
     branches: [main]
@@ -16,45 +16,14 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: deploy-${{ github.repository }}
-  cancel-in-progress: false
-
 jobs:
   deploy:
-    name: Migrate and deploy
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: services/app/web
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: 1.4.3
-      - run: bun install --ignore-scripts --frozen-lockfile
-      - name: Cloudflare credentials are set
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Repo secret CLOUDFLARE_API_TOKEN is missing"; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Repo secret CLOUDFLARE_ACCOUNT_ID is missing"; exit 1; }
-      - name: Apply D1 migrations (remote)
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: bunx wrangler@4 d1 migrations apply flisk-inference --remote
-      - name: Deploy, check the live site and roll back if broken
-        uses: flisk-sh/.github/actions/safe-deploy@1320d44c23cf0c31c4433fe11c563f2404aa3210 # v1.5.0 (+1320d44)
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        with:
-          url: https://inference.flisk.si
-          working-directory: services/app/web
-          wrangler: bunx wrangler@4
-          deploy: bunx wrangler@4 deploy
+    uses: flisk-sh/.github/.github/workflows/deploy-worker.yml@c407d18d433081ff8364c26612abdb1d8e9bbe50 # main
+    with:
+      url: https://inference.flisk.si
+      directory: services/app/web
+      # Only what this deploys; the bridge and the root checks run in CI.
+      test: cd services/app/web && bun test
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
