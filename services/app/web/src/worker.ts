@@ -55,7 +55,7 @@ const RATES: Record<string, [number, number]> = {
   "@cf/thinkingmachines/inkling-2-small": [0.027273, 0.090909],
   "@cf/google/gemma-4-26b-a4b-it": [0.009091, 0.027273],
   "@cf/meta/llama-3.2-11b-vision-instruct": [0.00441, 0.061493],
-  "@cf/meta/llama-3.2-3b-instruct": [0.004625, 0.030475],
+  "@cf/ibm-granite/granite-4.0-h-micro": [0.001542, 0.010158],
 };
 const DEAREST: [number, number] = [0.06, 0.0909];
 // The chat model's answers may be longer: a whole web page does not fit in 1,024 tokens, and its output is cheap.
