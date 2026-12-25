@@ -4,6 +4,7 @@
 // are read or written here.
 import type { D1 } from "./d1-store";
 import { personData } from "./person-data.js";
+import { CALLERS, firstUse } from "./service-callers";
 import * as jwt from "./service-jwt.js";
 
 const HOUR = 3600;
@@ -75,20 +76,15 @@ async function remove(db: D1, { githubId }: Person, now: number) {
   };
 }
 
-async function firstUse(db: D1, { jti, exp }: { jti: string; exp: number }, now: number) {
-  await db.prepare("DELETE FROM inference_once WHERE expires <= ?").bind(now).run();
-  const row = await db.prepare("INSERT OR IGNORE INTO inference_once (state, expires) VALUES (?, ?) RETURNING state").bind(`fs1:${jti}`, exp).first();
-  return row !== null;
-}
 const recent = async (db: D1, now: number) => (await db.prepare("SELECT COUNT(*) AS n FROM inference_once WHERE state LIKE 'person:%' AND expires > ?").bind(now).first<{ n: number }>())?.n ?? 0;
 async function countDelete(db: D1, { githubId }: Person, now: number) {
   await db.prepare("INSERT INTO inference_once (state, expires) VALUES (?, ?) ON CONFLICT(state) DO UPDATE SET expires = excluded.expires").bind(`person:${githubId}`, now + HOUR).run();
   return recent(db, now);
 }
 
-// GET /fs1/check, where flisk-sh/secrets tests a new key of account before account gets it.
+// GET /fs1/check, where flisk-sh/secrets tests a new key before the caller gets it: account, and the callers of the console API.
 async function checkKey(req: Request, env: object, origin: string, now: number) {
-  const callers = jwt.callersWithKeys({ account: { actions: ["check"], why: ["cleanup"] } }, env);
+  const callers = jwt.callersWithKeys(Object.fromEntries(["account", ...Object.keys(CALLERS)].map((name) => [name, { actions: ["check"], why: ["cleanup"] }])), env);
   try {
     await jwt.verifyServiceJwt(jwt.serviceJwtOf(req) as string, { callers, aud: origin, action: "check", now });
     return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
