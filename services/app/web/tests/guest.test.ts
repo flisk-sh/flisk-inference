@@ -30,11 +30,14 @@ describe("guest AI", () => {
     expect(rows).toHaveLength(2);
     expect(JSON.stringify(rows)).not.toContain("1.2.3.4");
   });
-  it("names the model that answers, not the one asked for, and llms.txt says so (#235)", async () => {
+  it("answers under its public name, not the model asked for, also from a backup, and llms.txt says so (#235)", async () => {
     const { guest } = setup();
     const r = await guest.handle(ask({ ...hi, model: "flisk-wolf-chat" }));
     expect(((await r.json()) as { model: string }).model).toBe("flisk-wolf-agent");
-    expect(llmsTxt("https://i.test")).toContain("`model` is ignored: flisk-wolf-agent always answers");
+    const spent = setup({ dailyNeurons: 0 }); // only a backup may answer
+    expect(((await (await spent.guest.handle(ask())).json()) as { model: string }).model).toBe("flisk-wolf-agent");
+    expect(spent.seen.backup).toBe(1);
+    expect(llmsTxt("https://i.test")).toContain("`model` is ignored: every answer comes from flisk-wolf-agent");
   });
   it("stops a visitor at their share, and they do not use up the others' requests", async () => {
     const { guest, seen } = setup();
