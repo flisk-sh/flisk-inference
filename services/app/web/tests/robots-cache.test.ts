@@ -44,6 +44,7 @@ describe("llms.txt", () => {
 		const body = await res.text();
 		expect(body).toStartWith("# Flisk Inference");
 		expect(body).toContain(`[Home](${BASE}/)`);
+		expect(body).toContain("One model answers every call, whatever model the request names.");
 	});
 });
 

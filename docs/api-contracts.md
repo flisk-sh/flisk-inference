@@ -267,6 +267,8 @@ account-wide fallback budget defaults to 2,000 neurons per UTC day.
 `POST /v1/guest/messages` takes the same body as `POST /v1/messages` (Anthropic Messages) and needs no key. It is for Flisk apps that
 must work when first opened, such as Flisk Control and Flisk Browser. A web page cannot use it: a request with an `Origin` header is refused.
 
+- `model` in the request is ignored. The agent model (`AGENT_MODEL`, now `flisk-wolf-agent`) answers every guest call, and `model` in the answer
+  names it. To choose a model, use a free key with `POST /v1/messages` or `POST /v1/chat/completions`.
 - Text only, 32 KB and 10 messages at most. Answers stop at 700 tokens. `stream` is ignored; the answer is always JSON.
 - Limits per UTC day: `GUEST_DAILY_LIMIT` for one visitor (40) and `GUEST_DAILY_REQUESTS` for everybody (400; `"0"` turns the route off).
 - `GUEST_DAILY_NEURONS` (2000) is its part of the Workers AI allowance. Past it, only the free OpenRouter models answer.
