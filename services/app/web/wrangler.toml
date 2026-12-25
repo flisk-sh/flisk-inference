@@ -57,6 +57,10 @@ GUEST_DAILY_NEURONS = "2000"
 # first and answers much faster, but then the sound goes to Groq, so the apps' privacy texts must say so before it is set. Without it nothing changes.
 GUEST_SPEECH_DAILY_SECONDS = "2400"
 GUEST_SPEECH_TOTAL_SECONDS = "3600"
+# The ceiling over every Workers AI call of this service, whatever its own limit below or above says (src/ai-share.ts): its part of the
+# account's 10,000 free neurons a day, so it cannot use up what Search, Chat and Translate need. Past it, chat, the agent and the guest AI
+# answer from the free OpenRouter models; speech and image draws say that today's part is used up, and vision answers 503. All parts: ADR-0012 in flisk-sh/.github.
+AI_SHARE_NEURONS = "1900"
 # Shared by every key: keeps the beta inside the Workers AI free daily allowance.
 DAILY_LIMIT = "100"
 # Shown when the daily limit is used up and under the limits meter in the console.

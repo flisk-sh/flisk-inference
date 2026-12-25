@@ -32,6 +32,7 @@ Inference keeps this in a Cloudflare D1 database (tables in `services/app/web/mi
 | `key_days`, `day_totals`, `fallback_days`, `vision_days`, `vision_totals`, `choice_days`, `stt_days`, `image_draws` | Counts of calls per day (for a key, for an account, or for everybody) that enforce the daily limits. Most are deleted after 7 days |
 | `provider_keys` | If you save a key for your own provider (OpenAI, Claude, OpenRouter, OpenCode Zen or Amazon Bedrock): the provider, the model, the key encrypted with a secret held by the Worker, and its last four characters. You can delete it in the console |
 | `guest_days` | For calls without a key: a keyed hash of your IP address that changes every day, and a count. The address itself is not stored. Deleted after 7 days |
+| `ai_share` | One number a day for everybody: how much of its free Workers AI share Inference used. Nothing about a person. Deleted after 7 days |
 | `inference_once` | Used service tokens, and for one hour the GitHub numbers of people whose data was deleted |
 | `kv` | An old copy of the data above, from before the tables. Nothing reads it |
 

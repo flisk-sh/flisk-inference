@@ -120,6 +120,7 @@ export async function imageDraw(req: Request, o: ImagesOptions): Promise<Respons
   } catch (e) {
     // The message is the model's, never the prompt: a provider error can echo its input.
     if (e instanceof TimedOut) return imageError(504, "timeout", "the image took longer than 25 seconds; the draw still used its slot");
+    if (/\b4006\b|daily free allocation/i.test((e as Error)?.message ?? "")) return imageError(429, "daily_limit_reached", "today's free image draws are used up; they reset at 00:00 UTC", { "retry-after": untilMidnight() });
     return imageError(503, "model_failed", "the image model failed; the draw still used its slot");
   }
   const image = jpegBase64(out);

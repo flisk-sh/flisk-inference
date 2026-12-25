@@ -1,6 +1,7 @@
 // Cloudflare entry: the portal on a Worker, users and keys in D1, the model on Workers AI. Deploy: see DEPLOY.md.
 import modelfile from "../../../../deploy/Modelfile";
 import { type D1, d1Store, d1VisionCounter } from "./d1-store";
+import { sharedAi } from "./ai-share";
 import { aiLoginsResponse } from "./ai-logins";
 import { loginRunnerResponse } from "./ai-login-runner";
 import { browserModelsResponse } from "./browser-models";
@@ -36,6 +37,7 @@ interface Env {
   OMNIROUTE_API_KEY?: string; OMNIROUTE_BASE_URL?: string; OMNIROUTE_MODEL?: string; OMNIROUTE_DAILY_LIMIT?: string; // or on an OmniRoute gateway (wins over OpenAI)
   VISION_MODEL?: string; VISION_BASE_MODELS?: string; VISION_DAILY_LIMIT?: string; VISION_DAILY_REQUESTS?: string; // one image on /v1/chat/completions (src/vision.ts)
   GROQ_API_KEY?: string; // POST /v1/guest/transcribe: faster Whisper, optional
+  AI_SHARE_NEURONS?: string; // the ceiling over every Workers AI call of this service (ai-share.ts)
   STT_BASE_MODEL?: string; STT_DAILY_LIMIT?: string; STT_PER_LOGIN_DAILY_LIMIT?: string; // POST /v1/audio/transcribe (stt.ts): its own budget
   AI_LOGIN_OWNERS?: string; // GitHub logins that see the AI logins, "ann,bob" (ai-logins.ts). Unset: nobody
   FALLBACK_MODEL?: string; FALLBACK_BASE_MODEL?: string; FALLBACK_DAILY_LIMIT?: string; FALLBACK_DAILY_NEURONS?: string; // small fallback chat model with its own limits (src/fallback.ts)
@@ -51,6 +53,9 @@ const RATES: Record<string, [number, number]> = {
   "@cf/mistralai/mistral-small-3.1-24b-instruct": [0.031876, 0.050488],
   // $0.30 and $1.00 per million tokens at $0.011 per 1,000 neurons. Paid Workers AI only: on the free plan a call fails.
   "@cf/thinkingmachines/inkling-2-small": [0.027273, 0.090909],
+  "@cf/google/gemma-4-26b-a4b-it": [0.009091, 0.027273],
+  "@cf/meta/llama-3.2-11b-vision-instruct": [0.00441, 0.061493],
+  "@cf/meta/llama-3.2-3b-instruct": [0.004625, 0.030475],
 };
 const DEAREST: [number, number] = [0.06, 0.0909];
 // The chat model's answers may be longer: a whole web page does not fit in 1,024 tokens, and its output is cheap.
@@ -68,7 +73,7 @@ export default {
     let res: Response;
     try {
       // account.flisk.si: a person downloads or deletes their data (src/person.ts).
-      res = (await personRoutes(req, env)) ?? (await handle(req, env));
+      res = (await personRoutes(req, env)) ?? (await handle(req, { ...env, AI: sharedAi(env.AI, env.DB, Number(env.AI_SHARE_NEURONS), (model) => RATES[model] ?? DEAREST) }));
     } catch (e) {
       const t = sendTrace(env, { route: new URL(req.url).pathname, kind: "error", why: `the Worker threw: ${String((e as Error)?.message ?? e).slice(0, 150)}`, ms: Date.now() - started });
       if (ctx) ctx.waitUntil(t); else await t;
