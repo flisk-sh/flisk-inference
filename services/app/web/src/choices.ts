@@ -4,8 +4,9 @@
 import type { ChatMessage } from "./workers-ai";
 
 export const CHOICES_PUBLIC_MODEL = "flisk-choices";
-// needs a decision: a small fast Workers AI model. Confirm the id in the Workers AI catalog before relying on it.
-export const CHOICES_DEFAULT_MODEL = "@cf/meta/llama-3.2-3b-instruct";
+// Small, cheap and without a thinking phase, so it can answer within the time limit. In the Workers AI catalog on 2026-12-25;
+// llama-3.2-3b-instruct, used before, was withdrawn by Cloudflare on 2026-11-20.
+export const CHOICES_DEFAULT_MODEL = "@cf/ibm-granite/granite-4.0-h-micro";
 export const CHOICES_DEFAULT_DAILY_LIMIT = 100; // needs a decision: calls a day, all keys together
 export const CHOICES_TIMEOUT_MS = 3000;
 export const CHOICES_MAX_TOKENS = 600;
