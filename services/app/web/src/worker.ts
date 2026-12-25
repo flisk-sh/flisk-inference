@@ -17,6 +17,7 @@ import { createGuest, d1GuestCounter } from "./guest";
 import { createGuestSpeech, groqSpeech } from "./guest-speech";
 import { createPortal } from "./portal";
 import { personRoutes } from "./person";
+import { servicePerson } from "./service-callers";
 import { withSecurityHeaders } from "./security-headers";
 import { callEvents, sendTrace, type TraceEnv } from "./trace";
 import { type AiBinding, parseModelfile, workersAiProbe, workersAiUpstream } from "./workers-ai";
@@ -117,6 +118,7 @@ function handle(req: Request, env: Env): Promise<Response> {
       name: env.PORTAL_NAME ?? "Flisk Inference",
       publicUrl: env.PUBLIC_URL,
       store: d1Store(env.DB, () => env.SESSION_SECRET),
+      service: (req) => servicePerson(req, env),
       upstream: workersAiUpstream({ ai: env.AI, model: env.MODEL, publicModel: env.PUBLIC_MODEL, prelude: parseModelfile(modelfile), others: { ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: [] } : {}), ...(largeBase ? { [env.LARGE_MODEL as string]: [] } : {}) },
         overrides: { ...(env.CHAT_MODEL && chatBase ? { [env.CHAT_MODEL]: { model: chatBase, systemSuffix: chatBase.includes("qwen3-30b") ? "\n/no_think" : undefined, reasoningEffort: chatBase.includes("qwen3.8") ? "low" : undefined, maxTokens: CHAT_MAX_TOKENS } } : {}),
           ...(largeBase ? { [env.LARGE_MODEL as string]: { model: largeBase, reasoningEffort: "low", maxTokens: CHAT_MAX_TOKENS } } : {}) } }),

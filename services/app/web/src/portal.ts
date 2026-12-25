@@ -17,6 +17,7 @@ import { COGITO_HEADERS, cogitoFrames, cogitoLevel, wantsCogito } from "./cogito
 import type { AiBinding, ChatMessage } from "./workers-ai";
 import { zhPage } from "./zh";
 import { answerImage, visionCheck, visionCompletion, type VisionCounter } from "./vision";
+import type { ServicePerson } from "./service-callers";
 import { type SttStore, sttError, STT_PATHS } from "./stt";
 import { answerChoices, choiceError, parseChoicesRequest, type ChoicesConfig } from "./choices";
 
@@ -74,6 +75,8 @@ export interface PortalOptions {
   maxActiveKeys?: number;             // per user
   allowedLogins?: string[];           // only these GitHub logins may sign in (case-insensitive); empty or missing: anyone
   bootstrapKey?: string;              // a fixed API key accepted from the start, for a preview that has no sign-in
+  // Another Flisk service that calls /api/keys or /api/usage for a person (service-callers.ts). null: the request carries no service token.
+  service?: (req: Request) => Promise<ServicePerson | null>;
   fetchImpl?: typeof fetch;           // for tests
 }
 export interface User { id: string; login: string; name: string; avatar: string; created: string }
@@ -379,7 +382,15 @@ export function createPortal(opts: PortalOptions) {
     // ---- console API (session cookie)
     if (path.startsWith("/api/")) {
       const db = await opts.store.load();
-      const user = await sessionUser(req, db);
+      const service = opts.service ? await opts.service(req) : null;
+      if (service && "refused" in service) {
+        console.warn(JSON.stringify({ service_token_refused: service.refused }));
+        return json(401, { error: "service token refused" });
+      }
+      if (service && !listed(service.login)) return json(403, { error: `@${service.login} is not on the list yet` });
+      // Looking keeps nothing about a person who was never here. Their first key does, as a sign-in would.
+      if (service && req.method === "POST" && !db.users[String(service.id)]) await upsertUser(service);
+      const user = service ? (db.users[String(service.id)] ?? { id: String(service.id), login: service.login, name: service.login, avatar: avatarOf(service.id), created: "" }) : await sessionUser(req, db);
       if (path === "/api/me" && req.method === "GET" && !user) return json(200, null);
       if (!user) return json(401, { error: "not signed in" });
       if (req.method !== "GET" && !sameOrigin(req)) return json(403, { error: "cross-origin request refused" });
