@@ -1,4 +1,4 @@
-// Which Flisk services may call the console API for a person with a signed token, and for what (flisk-sh/connectors ADR 0129 and 0132).
+// Which Flisk services may call the console API for a person with a signed token, and for what (flisk-sh/connectors ADR 0129, 0132 and 0156).
 // A change here changes who can make and revoke a person's keys: keep each list to what the caller uses.
 // The public keys are Worker secrets that flisk-sh/secrets sets (FS1_PUB_<CALLER>_<time>). A caller without one is refused.
 import type { D1 } from "./d1-store";
@@ -8,6 +8,9 @@ export const CALLERS = {
   // The platform. A key is made or revoked only by a button the person pressed there. It never reads a key again, and never sees the
   // key of the person's own AI provider.
   platform: { actions: ["usage_read", "key_list", "key_create", "key_revoke"], why: ["person"] },
+  // The sign-in of an app on the person's own computer, such as Flisk Code (ADR 0156). It makes one key when the person allowed the app, and
+  // revokes that key when the connection ends. It never lists keys or reads usage. "cleanup": the connection ended.
+  connectors: { actions: ["key_create", "key_revoke"], why: ["person", "cleanup"] },
 };
 
 const ROUTES: [string, RegExp, string][] = [

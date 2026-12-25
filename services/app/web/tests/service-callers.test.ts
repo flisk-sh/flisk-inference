@@ -97,6 +97,17 @@ describe("Flisk Platform calls inference for a person", () => {
     expect(people(closed.sql)).toBe(0);
   });
 
+  it("lets connectors make and revoke a key for an app the person signed in, and nothing else (ADR 0156)", async () => {
+    const { go } = site({ keys: { [`FS1_PUB_CONNECTORS_${KID}`]: PUBLIC } });
+    const as = { iss: "connectors" };
+    const made = await go("key_create", "POST", "/api/keys", { name: "app" }, as);
+    expect(made.status).toBe(201);
+    expect((await go("key_list", "GET", "/api/keys", undefined, as)).status).toBe(401);
+    expect((await go("usage_read", "GET", "/api/usage", undefined, as)).status).toBe(401);
+    expect((await go("key_revoke", "DELETE", `/api/keys/${made.body.id}`, undefined, { ...as, githubId: 8, why: "cleanup" })).status).toBe(404);
+    expect((await go("key_revoke", "DELETE", `/api/keys/${made.body.id}`, undefined, { ...as, why: "cleanup" })).status).toBe(200);
+  });
+
   it("lets flisk-sh/secrets test the platform's key", async () => {
     const { env, sign } = site();
     const check = async (token: string) => (await personRoutes(new Request(`${ORIGIN}/fs1/check`, { headers: { authorization: `Bearer ${token}` } }), env))?.status;
