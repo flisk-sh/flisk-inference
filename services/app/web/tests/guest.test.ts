@@ -2,6 +2,7 @@
 import { describe, expect, it } from "bun:test";
 import { agentUpstream } from "../src/anthropic";
 import { createGuest, d1GuestCounter, guestAddress, type GuestOptions } from "../src/guest";
+import { llmsTxt } from "../src/llms";
 import { d1 } from "./fixtures/guest-db";
 
 const hi = { messages: [{ role: "user", content: "hi" }] };
@@ -28,6 +29,12 @@ describe("guest AI", () => {
     const rows = db.sql.query("SELECT * FROM guest_days").all();
     expect(rows).toHaveLength(2);
     expect(JSON.stringify(rows)).not.toContain("1.2.3.4");
+  });
+  it("names the model that answers, not the one asked for, and llms.txt says so (#235)", async () => {
+    const { guest } = setup();
+    const r = await guest.handle(ask({ ...hi, model: "flisk-wolf-chat" }));
+    expect(((await r.json()) as { model: string }).model).toBe("flisk-wolf-agent");
+    expect(llmsTxt("https://i.test")).toContain("`model` is ignored: flisk-wolf-agent always answers");
   });
   it("stops a visitor at their share, and they do not use up the others' requests", async () => {
     const { guest, seen } = setup();
