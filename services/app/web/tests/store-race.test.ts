@@ -30,7 +30,7 @@ function sqliteD1(sql: Database): D1 {
 // `onRecordUse` runs the moment a call starts saving its usage, so a request can be made to land exactly then.
 function slow(store: Store, ms = 15, onRecordUse?: () => void): Store {
   return {
-    load: async () => { await sleep(ms); const db = await store.load(); await sleep(ms); return db; },
+    load: async (hash) => { await sleep(ms); const db = await store.load(hash); await sleep(ms); return db; },
     secret: () => store.secret(),
     putUser: async (u) => { await sleep(ms); return store.putUser(u); },
     addKey: async (k) => { await sleep(ms); return store.addKey(k); },
