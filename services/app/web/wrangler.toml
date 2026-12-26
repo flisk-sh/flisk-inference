@@ -63,6 +63,13 @@ GUEST_SPEECH_TOTAL_SECONDS = "3600"
 AI_SHARE_NEURONS = "1900"
 # Shared by every key: keeps the beta inside the Workers AI free daily allowance.
 DAILY_LIMIT = "100"
+# Free chat requests of one person a UTC day, over all their keys (docs/adr/0006). The keys of Flisk's own apps answer many people, so the
+# accounts that hold them (GitHub numbers, by comma) are in OUR_ACCOUNTS: counted, never refused.
+# PERSON_LIMIT_REFUSES: "0" only counts. Set it to "1" once /api/person-limit shows that a request of Chat, Learn, Bot, Founder and Grow
+# each counts under "ours"; an app whose account is missing here would stop for everybody after 20 requests.
+PERSON_DAILY_LIMIT = "20"
+PERSON_LIMIT_REFUSES = "0"
+OUR_ACCOUNTS = "24225497"
 # Shown when the daily limit is used up and under the limits meter in the console.
 SPONSOR_URL = "https://github.com/sponsors/flisk-sh"
 # Workers AI neurons a day, all keys. A chat call with a 2,000-token prompt costs about 140 on CHAT_BASE_MODEL at low

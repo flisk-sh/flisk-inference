@@ -37,6 +37,17 @@ export function fileStore(dataDir: string): Store {
       // Keep a week of days, as for neurons.
       for (const x of Object.keys(db.stt ?? {})) if (x < new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)) delete db.stt?.[x];
     }),
+    async takePerson(userId, day, most) {
+      let count: number | null = null;
+      await tx((db) => {
+        const per = ((db.person ??= {})[day] ??= {});
+        if ((per[userId] ?? 0) < most) count = per[userId] = (per[userId] ?? 0) + 1;
+        for (const x of Object.keys(db.person)) if (x < new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)) delete db.person[x];
+      });
+      return count;
+    },
+    givePerson: (userId, day) => tx((db) => { const per = db.person?.[day]; if (per?.[userId]) per[userId]--; }),
+    async personDay(day) { await chain; return read().person?.[day] ?? {}; },
     recordUse: (keyId, day, use) => tx((db) => {
       const k = db.keys.find((x) => x.id === keyId);
       if (k) {

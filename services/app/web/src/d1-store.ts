@@ -65,6 +65,18 @@ export function d1Store(db: D1, secret: () => string): Store {
         db.prepare("DELETE FROM stt_days WHERE day < ?").bind(prune),
       ]);
     },
+    async takePerson(userId, day, most) {
+      // One statement checks and adds, so two requests at once cannot both take the last one. A refused request writes nothing.
+      const row = await db.prepare("INSERT INTO person_days (day, user_id, requests) VALUES (?1, ?2, 1) ON CONFLICT(day, user_id) DO UPDATE SET requests = requests + 1 WHERE requests < ?3 RETURNING requests").bind(day, userId, most).first<{ requests: number }>();
+      // A person's first request of a day clears old rows. A failure here must not undo the count.
+      if (row?.requests === 1) await run("DELETE FROM person_days WHERE day < ?", new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)).catch(() => {});
+      return row?.requests ?? null;
+    },
+    async givePerson(userId, day) { await run("UPDATE person_days SET requests = MAX(0, requests - 1) WHERE day = ? AND user_id = ?", day, userId); },
+    async personDay(day) {
+      const { results } = await db.prepare("SELECT user_id, requests FROM person_days WHERE day = ?").bind(day).all<{ user_id: string; requests: number }>();
+      return Object.fromEntries(results.map((r) => [r.user_id, r.requests]));
+    },
     async fallbackToday(keyId, day) {
       const [mine, all] = await Promise.all([
         db.prepare("SELECT requests FROM fallback_days WHERE key_id = ? AND day = ?").bind(keyId, day).first<{ requests: number }>(),

@@ -29,7 +29,7 @@ Inference keeps this in a Cloudflare D1 database (tables in `services/app/web/mi
 | --- | --- |
 | `users` | Your GitHub number, GitHub name, display name, a link to your GitHub picture, and the day you first signed in |
 | `keys` | For each API key: the name you gave it, a hash of the key, its first characters and last four, dates, and counts of requests and tokens. The key itself is shown once and not kept |
-| `key_days`, `day_totals`, `fallback_days`, `vision_days`, `vision_totals`, `choice_days`, `stt_days`, `image_draws` | Counts of calls per day (for a key, for an account, or for everybody) that enforce the daily limits. Most are deleted after 7 days |
+| `key_days`, `day_totals`, `fallback_days`, `vision_days`, `vision_totals`, `choice_days`, `stt_days`, `person_days`, `image_draws` | Counts of calls per day (for a key, for an account, or for everybody) that enforce the daily limits. Most are deleted after 7 days |
 | `provider_keys` | If you save a key for your own provider (OpenAI, Claude, OpenRouter, OpenCode Zen or Amazon Bedrock): the provider, the model, the key encrypted with a secret held by the Worker, and its last four characters. You can delete it in the console |
 | `guest_days` | For calls without a key: a keyed hash of your IP address that changes every day, and a count. The address itself is not stored. Deleted after 7 days |
 | `ai_share` | One number a day for everybody: how much of its free Workers AI share Inference used. Nothing about a person. Deleted after 7 days |

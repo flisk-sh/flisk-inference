@@ -19,13 +19,14 @@ const KEYS_OF = "SELECT id FROM keys WHERE user_id = ?";
 
 async function read(db: D1, { githubId }: Person) {
   const id = String(githubId);
-  const [users, keys, days, fallback, vision, speech, provider] = await Promise.all([
+  const [users, keys, days, fallback, vision, speech, free, provider] = await Promise.all([
     all(db, "SELECT login, name, avatar, created FROM users WHERE id = ?", id),
     all(db, "SELECT name, created, last_used, requests, input, output, revoked FROM keys WHERE user_id = ? ORDER BY created", id),
     all(db, "SELECT k.name AS key_name, d.day, d.requests, d.input, d.output FROM key_days d JOIN keys k ON k.id = d.key_id WHERE k.user_id = ? ORDER BY d.day", id),
     all(db, "SELECT k.name AS key_name, d.day, d.requests FROM fallback_days d JOIN keys k ON k.id = d.key_id WHERE k.user_id = ? ORDER BY d.day", id),
     all(db, "SELECT k.name AS key_name, d.day, d.requests FROM vision_days d JOIN keys k ON k.id = d.key_id WHERE k.user_id = ? ORDER BY d.day", id),
     all(db, "SELECT day, requests FROM stt_days WHERE user_id = ? ORDER BY day", id),
+    all(db, "SELECT day, requests FROM person_days WHERE user_id = ? ORDER BY day", id),
     all(db, "SELECT provider, model, updated FROM provider_keys WHERE user_id = ?", id),
   ]);
   if (!users.length && !keys.length && !provider.length) return {};
@@ -36,6 +37,7 @@ async function read(db: D1, { githubId }: Person) {
     fallback_model_calls_by_day: fallback,
     picture_reading_calls_by_day: vision,
     speech_calls_by_day: speech,
+    free_chat_requests_by_day: free,
     own_ai_provider: provider[0] ?? null,
     not_in_this_file: ["Your Flisk keys and the key of your own AI provider.", "Picture counts, which hold a GitHub name and a number for 7 days."],
   };
@@ -63,6 +65,7 @@ async function remove(db: D1, { githubId }: Person, now: number) {
     db.prepare("DELETE FROM keys WHERE user_id = ?").bind(id),
     db.prepare("DELETE FROM provider_keys WHERE user_id = ?").bind(id),
     db.prepare("DELETE FROM stt_days WHERE user_id = ?").bind(id),
+    db.prepare("DELETE FROM person_days WHERE user_id = ?").bind(id),
     db.prepare("DELETE FROM users WHERE id = ?").bind(id),
   ]);
   const day = (days: number) => new Date((now + days * 24 * HOUR) * 1000).toISOString().slice(0, 10);

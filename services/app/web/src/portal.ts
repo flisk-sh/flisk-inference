@@ -8,8 +8,9 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import { fliskSession } from "./flisk-session.js";
 import { llmsTxt } from "./llms";
 import { openaiUpstream } from "./openai";
-import { meterStream, SSE_HEADERS, wholeAsChunks } from "./sse";
+import { meterStream, SSE_HEADERS, watchForAnswer, wholeAsChunks } from "./sse";
 import { open, PROVIDERS, seal } from "./providers";
+import { PERSON_LIMIT_HEADER } from "./trace";
 import { pickerHtml, PICKER_JS } from "./picker";
 import { anthropicError, messageAsEvents, type agentUpstream } from "./anthropic";
 import { imageDraw, imageError, type ImagesOptions } from "./images";
@@ -40,6 +41,9 @@ export interface PortalOptions {
   // When the free allowance is used up (the daily request limit or the neuron budget), calls go here instead of getting a 429,
   // until the day's total reaches dailyLimit + `dailyLimit` here. This one is paid by the operator, so it has its own cap.
   overflow?: { upstream: (path: string, init: RequestInit) => Promise<Response>; dailyLimit: number };
+  // Free chat requests of one account per UTC day, over all its keys (docs/adr/0006). `ours`: the accounts that hold the keys of Flisk's own
+  // apps, where one key answers many people; they are counted and never refused. `refuse` false: everybody is only counted.
+  personLimit?: { perDay: number; ours: string[]; refuse: boolean };
   // Lets a signed-in person run their own calls on their own provider account (OpenAI, Claude, OpenRouter): see providers.ts.
   // `preludes` are the Flisk rules in front of each public model, the same as for the overflow upstream.
   ownProviders?: { publicModel: string; preludes: Record<string, ChatMessage[]> };
@@ -82,7 +86,7 @@ export interface PortalOptions {
 export interface User { id: string; login: string; name: string; avatar: string; created: string }
 interface Day { requests: number; input: number; output: number }
 export interface Key { daily?: Record<string, Day>; id: string; userId: string; name: string; hash: string; prefix: string; last4: string; created: string; lastUsed: string | null; requests: number; input: number; output: number; revoked: boolean }
-export interface Db { users: Record<string, User>; keys: Key[]; total?: Record<string, number>; neurons?: Record<string, number>; choices?: Record<string, number>; fallback?: Record<string, { neurons: number; requests: Record<string, number> }>; stt?: Record<string, Record<string, number>> }
+export interface Db { users: Record<string, User>; keys: Key[]; total?: Record<string, number>; neurons?: Record<string, number>; choices?: Record<string, number>; fallback?: Record<string, { neurons: number; requests: Record<string, number> }>; stt?: Record<string, Record<string, number>>; person?: Record<string, Record<string, number>> }
 // `fallback` is the fallback chat model's own counters per UTC day (src/fallback.ts): its neurons, and each key's requests.
 // What one successful model call adds. `neurons` is the Workers AI cost of the call (0 when there is no neuron budget).
 export interface Use { input: number; output: number; neurons: number; own?: boolean; choice?: boolean } // own: ran on the person's own provider account, so it does not count against the shared daily totals. choice: a /v1/choices call, counted only in the choices budget
@@ -99,6 +103,9 @@ export interface Store extends SttStore {
   putProvider(row: ProviderRow): Promise<void>;
   deleteProvider(userId: string): Promise<void>;
   recordUse(keyId: string, day: string, use: Use): Promise<void>; // adds one request and the tokens to the key, its day and the day's totals
+  takePerson(userId: string, day: string, most: number): Promise<number | null>; // counts one free chat request of an account on a UTC day, and returns its new count; null, and nothing added, when it already has `most`
+  givePerson(userId: string, day: string): Promise<void>;     // takes one back: the call got no answer
+  personDay(day: string): Promise<Record<string, number>>;    // every account's count on that day
   choicesToday(day: string): Promise<number>;                 // /v1/choices calls on that UTC day, all keys
   fallbackToday(keyId: string, day: string): Promise<{ requests: number; neurons: number }>; // this key's fallback calls on the day, and the fallback's neurons on the day (all keys)
   fallbackUse(keyId: string, day: string, neurons: number): Promise<void>; // one fallback call: this key's count and the fallback's neurons, not the shared totals
@@ -168,6 +175,7 @@ export function createPortal(opts: PortalOptions) {
   // The rate limit below is still counted per instance (see README: best-effort).
   const rate = new Map<string, number[]>();
   let statusCache: { at: number; ok: Promise<boolean> } | undefined;
+  let personCache: { at: number; body: unknown } | undefined;
 
   const json = (code: number, body: unknown, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body), { status: code, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
@@ -203,6 +211,18 @@ export function createPortal(opts: PortalOptions) {
       const s = JSON.parse(Buffer.from(p, "base64url").toString()) as { state: string; exp: number };
       return s.exp > Date.now() && typeof s.state === "string" ? s.state : null;
     } catch { return null; }
+  }
+  // One free chat request of an account. A counter that is down must not stop the service: the shared limits still hold.
+  async function countPerson(userId: string, day: string, { perDay, ours, refuse }: NonNullable<PortalOptions["personLimit"]>): Promise<"counted" | "refused" | "free"> {
+    const mine = ours.includes(userId);
+    try {
+      const n = await opts.store.takePerson(userId, day, refuse && !mine ? perDay : Number.MAX_SAFE_INTEGER);
+      if (n === null) return "refused";
+      return "counted";
+    } catch (e) {
+      console.error(`person limit: not counted: ${(e as Error)?.message ?? e}`);
+      return "free";
+    }
   }
   // The name and the picture are optional: login.flisk.si's token has only the login and GitHub's number, so the name is the login and the picture is GitHub's own address for the number.
   async function upsertUser(gh: GithubUser): Promise<string> {
@@ -330,8 +350,21 @@ export function createPortal(opts: PortalOptions) {
       }
       return json(200, { ok: await cache.ok, models: opts.allowedModels ?? [], checkedAt: new Date(cache.at).toISOString() });
     }
+    // How the limit for one person works out today, in numbers only: which side a request of an app was counted on, before `refuse` is on.
+    if (req.method === "GET" && path === "/api/person-limit" && opts.personLimit) {
+      const { perDay, ours, refuse } = opts.personLimit;
+      if (!personCache || Date.now() - personCache.at > 15_000) {
+        const people = { requests: 0, atLimit: 0 }, own = { requests: 0 };
+        for (const [id, n] of Object.entries(await opts.store.personDay(new Date().toISOString().slice(0, 10)))) {
+          if (ours.includes(id)) own.requests += n;
+          else { people.requests += n; if (n >= perDay) people.atLimit++; }
+        }
+        personCache = { at: Date.now(), body: { perDay, refuse, people, ours: own } };
+      }
+      return json(200, personCache.body);
+    }
     if (path === "/api/config") return json(200, { name: opts.name ?? "Portal", oauth: Boolean(opts.github || opts.login), dev: Boolean(opts.devLogin), base: opts.publicUrl, models: opts.allowedModels ?? [], beta: Boolean(opts.beta), dailyLimit: opts.dailyLimit ?? null, sponsorUrl: opts.sponsorUrl ?? null,
-      limits: { perMinute: ratePerMinute, perDay: opts.dailyLimit ?? null, maxKeys: maxActiveKeys, maxOutputTokens: opts.maxOutputTokens ?? 1024, maxBodyKb: Math.round(maxBody / 1024) } });
+      limits: { perMinute: ratePerMinute, perDay: opts.dailyLimit ?? null, ...(opts.personLimit?.refuse ? { perPerson: opts.personLimit.perDay } : {}), maxKeys: maxActiveKeys, maxOutputTokens: opts.maxOutputTokens ?? 1024, maxBodyKb: Math.round(maxBody / 1024) } });
 
     // ---- sign-in
     // Two ways in, one session. With `opts.login` (the hosted portal): /auth/github sends the person to login.flisk.si and /auth/done takes them back.
@@ -588,13 +621,30 @@ export function createPortal(opts: PortalOptions) {
       }
       if (spill) price = undefined; // the overflow upstream costs no Workers AI neurons
       const upstreamFn = spill && opts.overflow ? opts.overflow.upstream : upstream;
-      const callUpstream = async () => {
+      // The person's own part of the free requests, last of the checks: a request that the shared limits refuse does not count.
+      const counted = opts.personLimit && req.method === "POST" ? await countPerson(key.userId, today, opts.personLimit) : "free";
+      if (counted === "refused") return json(429, { error: { code: "person_limit_reached", type: "rate_limit_error", message: `your ${opts.personLimit?.perDay} free chat requests for today are used up; they are back at 00:00 UTC. To go on now, save the key of your own AI account at ${opts.publicUrl}/?section=model` } }, { [PERSON_LIMIT_HEADER]: "person" });
+      const askUpstream = async () => {
         const init = () => ({ method: req.method, headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(120_000) });
         const first = await upstreamFn(path, init());
         // Other Workers share the account's allowance, so it can run out while this portal's own budget still has room.
         if (first.status !== 429 || spill || !canSpill || !opts.overflow || req.method !== "POST") return first;
         price = undefined;
         return opts.overflow.upstream(path, init());
+      };
+      const callUpstream = async () => {
+        if (counted !== "counted") return askUpstream();
+        // No answer, so it does not count: a failed call, a stream that breaks before its first word, or an empty answer.
+        const giveBack = async () => { await opts.store.givePerson(key.userId, today).catch((e) => console.error(`person limit: not given back: ${(e as Error)?.message ?? e}`)); };
+        try {
+          const up = await askUpstream();
+          if (up.ok && up.body && (up.headers.get("content-type") ?? "").includes("text/event-stream")) return new Response(watchForAnswer(up.body, giveBack), up);
+          const text = await up.text();
+          let first: { message?: { content?: unknown; tool_calls?: unknown } } | undefined;
+          try { first = (JSON.parse(text) as { choices?: Array<typeof first> }).choices?.[0]; } catch { /* another shape: an answer */ }
+          if (!up.ok || (first?.message && !first.message.content && !first.message.tool_calls)) await giveBack();
+          return new Response(text, { status: up.status, headers: { "content-type": up.headers.get("content-type") ?? "application/json" } });
+        } catch (e) { await giveBack(); throw e; }
       };
       const finish = async (up: Response, sendStream: (s: ReadableStream<Uint8Array>) => Response): Promise<Response> => {
       const spent = (u: { prompt_tokens?: number; completion_tokens?: number } | undefined) => (price ? (u?.prompt_tokens ?? 0) * price.perInputToken + (u?.completion_tokens ?? 0) * price.perOutputToken : 0);
