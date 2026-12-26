@@ -3,7 +3,8 @@
 import { finishOf } from "./sse";
 import type { ChatMessage } from "./workers-ai";
 
-export function openaiUpstream(opts: { key: string; model: string; publicModel: string; preludes: Record<string, ChatMessage[]>; maxTokens?: number; url?: string; tokenParam?: "max_tokens" | "max_completion_tokens"; fetchImpl?: typeof fetch }) {
+/** `models` (OpenRouter only) names several models in one request: it goes down the list itself when one is busy. */
+export function openaiUpstream(opts: { key: string; model: string; models?: string[]; publicModel: string; preludes: Record<string, ChatMessage[]>; maxTokens?: number; url?: string; tokenParam?: "max_tokens" | "max_completion_tokens"; fetchImpl?: typeof fetch }) {
   const doFetch = opts.fetchImpl ?? fetch;
   const cap = opts.maxTokens ?? 1024;
   return async (path: string, init: RequestInit): Promise<Response> => {
@@ -18,7 +19,7 @@ export function openaiUpstream(opts: { key: string; model: string; publicModel: 
       res = await doFetch(opts.url ?? "https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${opts.key}` },
-        body: JSON.stringify({ model: opts.model, messages: [...opts.preludes[publicModel], ...messages], [opts.tokenParam ?? "max_completion_tokens"]: Math.min(Number(body.max_tokens) || cap, cap) }),
+        body: JSON.stringify({ ...(opts.models ? { models: opts.models } : { model: opts.model }), messages: [...opts.preludes[publicModel], ...messages], [opts.tokenParam ?? "max_completion_tokens"]: Math.min(Number(body.max_tokens) || cap, cap) }),
         signal: init.signal,
       });
     } catch (e) {
