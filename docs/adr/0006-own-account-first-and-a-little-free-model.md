@@ -37,7 +37,7 @@ Over all of them stands this service's ceiling of 1,900 neurons a day ([ADR-0012
 - **It is the number Chat already uses:** 20 tasks a day for a signed-in person and 10 for a guest (Chat's ADR 0029, accepted on 2026-12-26). The two are counted apart. Chat counts tasks, and one task can take several requests here.
 - **It counts by account,** because one person may have 10 keys.
 - **The keys of Flisk's own services stay outside it** (chat, learn, bot, founder and grow). One such key answers many people, so 20 would stop Chat for everybody. Chat's own limits hold there. The account that made the keys is outside too, with all its keys.
-- **It starts by only counting.** The accounts outside it are listed in `OUR_ACCOUNTS`, and nobody wrote down which account made which app's key. `GET /api/person-limit` shows, in numbers only, if a request of an app counts under `ours`. When that is seen for all five apps, `PERSON_LIMIT_REFUSES = "1"` turns refusing on.
+- **It first only counted.** The accounts outside it are listed in `OUR_ACCOUNTS`, and nobody wrote down which account made which app's key. `GET /api/person-limit` shows, in numbers only, if a request of an app counts under `ours`. A live request of each of the five apps did, so refusing is on. `PERSON_LIMIT_REFUSES = "0"` goes back to counting.
 - **The count is one small row for each person a day, in D1.** A request writes it once, in the same statement that checks it. A refused request writes nothing. If only this count fails, the request goes through, because the shared limits still hold.
 - A request that got no answer is given back.
 
