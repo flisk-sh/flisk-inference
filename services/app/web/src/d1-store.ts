@@ -11,12 +11,16 @@ interface KeyRow { id: string; user_id: string; name: string; hash: string; pref
 export function d1Store(db: D1, secret: () => string): Store {
   const run = (sql: string, ...v: unknown[]) => db.prepare(sql).bind(...v).run();
   return {
-    async load(): Promise<Db> {
+    async load(keyHash?: string): Promise<Db> {
       const day = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+      // Every /v1 call asks for one key. Reading whole tables for it grows with the number of people and keys.
+      const one = keyHash !== undefined;
+      const keyColumns = "SELECT id, user_id, name, hash, prefix, last4, created, last_used, requests, input, output, revoked FROM keys";
+      const dayColumns = "SELECT key_id, day, requests, input, output FROM key_days";
       const [users, keys, days, totals] = await Promise.all([
-        db.prepare("SELECT id, login, name, avatar, created FROM users").bind().all<User>(),
-        db.prepare("SELECT id, user_id, name, hash, prefix, last4, created, last_used, requests, input, output, revoked FROM keys").bind().all<KeyRow>(),
-        db.prepare("SELECT key_id, day, requests, input, output FROM key_days WHERE day >= ?").bind(day(30)).all<{ key_id: string; day: string; requests: number; input: number; output: number }>(),
+        one ? { results: [] as User[] } : db.prepare("SELECT id, login, name, avatar, created FROM users").bind().all<User>(),
+        (one ? db.prepare(`${keyColumns} WHERE hash = ?`).bind(keyHash) : db.prepare(keyColumns).bind()).all<KeyRow>(),
+        (one ? db.prepare(`${dayColumns} WHERE key_id = (SELECT id FROM keys WHERE hash = ?) AND day >= ?`).bind(keyHash, day(30)) : db.prepare(`${dayColumns} WHERE day >= ?`).bind(day(30))).all<{ key_id: string; day: string; requests: number; input: number; output: number }>(),
         db.prepare("SELECT day, requests, neurons FROM day_totals WHERE day >= ?").bind(day(7)).all<{ day: string; requests: number; neurons: number }>(),
       ]);
       const byKey = new Map<string, Key["daily"]>();

@@ -90,7 +90,7 @@ export interface ProviderRow { userId: string; provider: string; model: string; 
 // Every write changes one thing and never replaces the whole state, so two requests that overlap cannot undo each other:
 // a revoke is `UPDATE keys SET revoked = 1`, and usage is added to (`n = n + ?`), never read, changed and written back.
 export interface Store extends SttStore {
-  load(): Promise<Db>;
+  load(keyHash?: string): Promise<Db>;                       // with a hash: the day totals and that one key, no users, so an API call reads a few rows
   secret(): Promise<string>;
   putUser(user: User): Promise<void>;                         // insert, or update login/name/avatar and keep `created`
   addKey(key: Key): Promise<void>;
@@ -459,9 +459,10 @@ export function createPortal(opts: PortalOptions) {
       // Opt-in: a POST that accepts cogito frames gets them (stream is forced on, the SSE events are re-framed). Everyone else is unchanged.
       const co = req.method === "POST" && path === "/v1/chat/completions" && wantsCogito(req);
       const sendStream = (s: ReadableStream<Uint8Array>) => co ? new Response(cogitoFrames(s, cogitoLevel(req)), { headers: COGITO_HEADERS }) : new Response(s, { headers: SSE_HEADERS });
-      const db = await opts.store.load();
       const m = /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "") ?? (opts.agent ? /^(.+)$/.exec(req.headers.get("x-api-key") ?? "") : null);
-      const key = m ? db.keys.find((k) => !k.revoked && k.hash === sha(m[1])) : undefined;
+      const hash = m ? sha(m[1]) : "";
+      const db = await opts.store.load(hash);
+      const key = m ? db.keys.find((k) => !k.revoked && k.hash === hash) : undefined;
       if (path === "/v1/images/generate") {
         if (!key) return imageError(401, "invalid_api_key", "invalid or missing API key");
         return opts.images ? imageDraw(req, opts.images) : json(404, { error: { message: "not found" } });
