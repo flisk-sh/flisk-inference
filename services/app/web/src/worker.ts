@@ -26,7 +26,7 @@ import { DEFAULT_VISION_BASE_MODELS, VISION_MODEL } from "./vision";
 
 interface Env {
   DB: D1; AI: AiBinding; ASSETS: { fetch(req: Request): Promise<Response> };
-  PUBLIC_URL: string; MODEL: string; PUBLIC_MODEL: string; CHAT_MODEL?: string; CHAT_BASE_MODEL?: string; LARGE_MODEL?: string; LARGE_BASE_MODEL?: string; DAILY_LIMIT?: string; SPONSOR_URL?: string; DAILY_NEURONS?: string; PORTAL_NAME?: string; ALLOWED_LOGINS?: string;
+  PUBLIC_URL: string; MODEL: string; PUBLIC_MODEL: string; CHAT_MODEL?: string; CHAT_BASE_MODEL?: string; LARGE_MODEL?: string; LARGE_BASE_MODEL?: string; DAILY_LIMIT?: string; PERSON_DAILY_LIMIT?: string; PERSON_LIMIT_REFUSES?: string; OUR_ACCOUNTS?: string; SPONSOR_URL?: string; DAILY_NEURONS?: string; PORTAL_NAME?: string; ALLOWED_LOGINS?: string;
   CHOICES_BASE_MODEL?: string; CHOICES_DAILY_LIMIT?: string; // POST /v1/choices (choices.ts): its model and its own daily call cap
   GITHUB_CLIENT_ID?: string; GITHUB_CLIENT_SECRET?: string; SESSION_SECRET: string;
   LOGIN_PUBLIC_KEY?: string; LOGIN_ORIGIN?: string; // set: people sign in through login.flisk.si (src/flisk-session.js); the GITHUB_* pair is then not used
@@ -136,6 +136,8 @@ function handle(req: Request, env: Env): Promise<Response> {
       github: env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET ? { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET } : undefined,
       allowedLogins: (env.ALLOWED_LOGINS ?? "").split(",").map((x) => x.trim()).filter(Boolean),
       dailyLimit: Number(env.DAILY_LIMIT) || undefined,
+      personLimit: Number(env.PERSON_DAILY_LIMIT) > 0 ? { perDay: Number(env.PERSON_DAILY_LIMIT), refuse: env.PERSON_LIMIT_REFUSES === "1",
+        ours: (env.OUR_ACCOUNTS ?? "").split(",").map((x) => x.trim()).filter(Boolean) } : undefined,
       sponsorUrl: env.SPONSOR_URL || undefined,
       dailyNeurons: Number(env.DAILY_NEURONS) ? { budget: Number(env.DAILY_NEURONS), perInputToken, perOutputToken,
         models: { ...(env.CHAT_MODEL && chatBase ? { [env.CHAT_MODEL]: { perInputToken: chatIn, perOutputToken: chatOut, maxOutputTokens: CHAT_MAX_TOKENS } } : {}),

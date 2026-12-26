@@ -29,13 +29,14 @@ function newEnv() {
   const DB: D1 = { prepare: (q) => stmt(q), batch: async (list) => { for (const s of list) await s.run(); } };
   return { sql, env: { DB, PUBLIC_URL: ORIGIN, [`FS1_PUB_ACCOUNT_${KID}`]: PUBLIC } };
 }
-const TABLES: [string, string][] = [["users", "id"], ["keys", "user_id"], ["provider_keys", "user_id"], ["stt_days", "user_id"], ["key_days", "key_id"], ["fallback_days", "key_id"], ["vision_days", "key_id"]];
+const TABLES: [string, string][] = [["users", "id"], ["keys", "user_id"], ["provider_keys", "user_id"], ["stt_days", "user_id"], ["person_days", "user_id"], ["key_days", "key_id"], ["fallback_days", "key_id"], ["vision_days", "key_id"]];
 function seed(sql: Database, id: string, login: string) {
   const run = (q: string, ...v: string[]) => sql.query(q).run(...v);
   run("INSERT INTO users (id, login, name, created) VALUES (?, ?, 'N', '2026-01-01')", id, login);
   run("INSERT INTO keys (id, user_id, name, hash, prefix, last4, created) VALUES (?, ?, 'laptop', ?, 'flk_a', 'wxyz', '2026-01-01')", `k${id}`, id, `hash-of-${login}`);
   run("INSERT INTO provider_keys VALUES (?, 'openai', 'm', ?, 'last', '2026-01-01')", id, `sealed-of-${login}`);
   run("INSERT INTO stt_days VALUES ('2026-12-23', ?, 1)", id);
+  run("INSERT INTO person_days VALUES ('2026-12-23', ?, 1)", id);
   run("INSERT INTO key_days (key_id, day) VALUES (?, '2026-12-23')", `k${id}`);
   run("INSERT INTO fallback_days (key_id, day) VALUES (?, '2026-12-23')", `k${id}`);
   run("INSERT INTO vision_days (key_id, day) VALUES (?, '2026-12-23')", `k${id}`);
