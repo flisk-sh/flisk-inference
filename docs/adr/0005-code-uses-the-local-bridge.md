@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-06
 ---
 # 0005. flisk-code may call the local AI bridge, if the person turns it on
