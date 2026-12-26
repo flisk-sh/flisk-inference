@@ -62,6 +62,24 @@ export function wholeAsChunks(completion: { id?: string; model?: string; choices
   return new ReadableStream({ start(c) { for (const p of parts) c.enqueue(p); c.close(); } });
 }
 
+/** Passes a streamed answer through untouched, and calls `none` when it ends or breaks before its first word. A reader who leaves is not a
+ *  failed answer, so that calls nothing. */
+export function watchForAnswer(src: ReadableStream<Uint8Array>, none: () => Promise<void>): ReadableStream<Uint8Array> {
+  const reader = src.getReader(), dec = new TextDecoder();
+  let tail = "", answered = false;
+  return new ReadableStream<Uint8Array>({
+    async pull(ctl) {
+      let part: Awaited<ReturnType<typeof reader.read>>;
+      try { part = await reader.read(); }
+      catch (e) { if (!answered) await none(); ctl.error(e); return; }
+      if (part.done) { if (!answered) await none(); ctl.close(); return; }
+      if (!answered) { tail += dec.decode(part.value, { stream: true }); answered = /"content":\s*"[^"]/.test(tail); tail = tail.slice(-20); }
+      ctl.enqueue(part.value);
+    },
+    cancel: (why) => reader.cancel(why),
+  });
+}
+
 /** Passes events through untouched and reports the usage the last event carried (the shape openAiChunks writes). */
 export function meterStream(src: ReadableStream<Uint8Array>, done: (u: StreamUsage) => void | Promise<void>): ReadableStream<Uint8Array> {
   const dec = new TextDecoder();

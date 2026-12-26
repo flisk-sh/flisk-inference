@@ -20,7 +20,7 @@ import { createPortal } from "./portal";
 import { personRoutes } from "./person";
 import { servicePerson } from "./service-callers";
 import { withSecurityHeaders } from "./security-headers";
-import { callEvents, sendTrace, type TraceEnv } from "./trace";
+import { callEvents, PERSON_LIMIT_HEADER, sendTrace, type TraceEnv } from "./trace";
 import { type AiBinding, parseModelfile, workersAiProbe, workersAiUpstream } from "./workers-ai";
 import { DEFAULT_VISION_BASE_MODELS, VISION_MODEL } from "./vision";
 
@@ -80,7 +80,7 @@ export default {
       throw e;
     }
     // A normal call writes nothing; a refused, failed or slow model call is one row (status and time only, never the prompt or answer).
-    for (const event of callEvents(new URL(req.url).pathname, req.method, res.status, Date.now() - started)) {
+    for (const event of callEvents(new URL(req.url).pathname, req.method, res.status, Date.now() - started, res.headers.has(PERSON_LIMIT_HEADER))) {
       const t = sendTrace(env, event);
       if (ctx) ctx.waitUntil(t); else await t;
     }

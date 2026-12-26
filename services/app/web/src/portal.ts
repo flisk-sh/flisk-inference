@@ -8,8 +8,9 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import { fliskSession } from "./flisk-session.js";
 import { llmsTxt } from "./llms";
 import { openaiUpstream } from "./openai";
-import { meterStream, SSE_HEADERS, wholeAsChunks } from "./sse";
+import { meterStream, SSE_HEADERS, watchForAnswer, wholeAsChunks } from "./sse";
 import { open, PROVIDERS, seal } from "./providers";
+import { PERSON_LIMIT_HEADER } from "./trace";
 import { pickerHtml, PICKER_JS } from "./picker";
 import { anthropicError, messageAsEvents, type agentUpstream } from "./anthropic";
 import { imageDraw, imageError, type ImagesOptions } from "./images";
@@ -217,7 +218,6 @@ export function createPortal(opts: PortalOptions) {
     try {
       const n = await opts.store.takePerson(userId, day, refuse && !mine ? perDay : Number.MAX_SAFE_INTEGER);
       if (n === null) return "refused";
-      if (n === perDay + 1 && !mine) console.log(`person limit: account ${userId} is past ${perDay} today; only counted`);
       return "counted";
     } catch (e) {
       console.error(`person limit: not counted: ${(e as Error)?.message ?? e}`);
@@ -623,7 +623,7 @@ export function createPortal(opts: PortalOptions) {
       const upstreamFn = spill && opts.overflow ? opts.overflow.upstream : upstream;
       // The person's own part of the free requests, last of the checks: a request that the shared limits refuse does not count.
       const counted = opts.personLimit && req.method === "POST" ? await countPerson(key.userId, today, opts.personLimit) : "free";
-      if (counted === "refused") return json(429, { error: { code: "person_limit_reached", type: "rate_limit_error", message: `your ${opts.personLimit?.perDay} free chat requests for today are used up; they are back at 00:00 UTC. To go on now, save the key of your own AI account at ${opts.publicUrl}/?section=model` } });
+      if (counted === "refused") return json(429, { error: { code: "person_limit_reached", type: "rate_limit_error", message: `your ${opts.personLimit?.perDay} free chat requests for today are used up; they are back at 00:00 UTC. To go on now, save the key of your own AI account at ${opts.publicUrl}/?section=model` } }, { [PERSON_LIMIT_HEADER]: "person" });
       const askUpstream = async () => {
         const init = () => ({ method: req.method, headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(120_000) });
         const first = await upstreamFn(path, init());
@@ -633,11 +633,18 @@ export function createPortal(opts: PortalOptions) {
         return opts.overflow.upstream(path, init());
       };
       const callUpstream = async () => {
-        const giveBack = async () => { if (counted === "counted") await opts.store.givePerson(key.userId, today).catch((e) => console.error(`person limit: not given back: ${(e as Error)?.message ?? e}`)); };
-        let up: Response;
-        try { up = await askUpstream(); } catch (e) { await giveBack(); throw e; }
-        if (!up.ok) await giveBack(); // no answer, so it does not count
-        return up;
+        if (counted !== "counted") return askUpstream();
+        // No answer, so it does not count: a failed call, a stream that breaks before its first word, or an empty answer.
+        const giveBack = async () => { await opts.store.givePerson(key.userId, today).catch((e) => console.error(`person limit: not given back: ${(e as Error)?.message ?? e}`)); };
+        try {
+          const up = await askUpstream();
+          if (up.ok && up.body && (up.headers.get("content-type") ?? "").includes("text/event-stream")) return new Response(watchForAnswer(up.body, giveBack), up);
+          const text = await up.text();
+          let first: { message?: { content?: unknown; tool_calls?: unknown } } | undefined;
+          try { first = (JSON.parse(text) as { choices?: Array<typeof first> }).choices?.[0]; } catch { /* another shape: an answer */ }
+          if (!up.ok || (first?.message && !first.message.content && !first.message.tool_calls)) await giveBack();
+          return new Response(text, { status: up.status, headers: { "content-type": up.headers.get("content-type") ?? "application/json" } });
+        } catch (e) { await giveBack(); throw e; }
       };
       const finish = async (up: Response, sendStream: (s: ReadableStream<Uint8Array>) => Response): Promise<Response> => {
       const spent = (u: { prompt_tokens?: number; completion_tokens?: number } | undefined) => (price ? (u?.prompt_tokens ?? 0) * price.perInputToken + (u?.completion_tokens ?? 0) * price.perOutputToken : 0);

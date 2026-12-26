@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { type D1, d1Store } from "../src/d1-store";
 import { fileStore } from "../src/file-store";
 import { createPortal, type PortalOptions, type Store } from "../src/portal";
+import { callEvents, PERSON_LIMIT_HEADER } from "../src/trace";
 
 // The limit for one person (docs/adr/0006): over all their keys, never for Flisk's own apps, and never a reason to stop when the count is down.
 const MIGRATIONS = join(import.meta.dir, "..", "migrations");
@@ -69,18 +70,47 @@ for (const [name, open] of STORES) {
       expect(await store.personDay(TODAY())).toEqual({ "8": 1 });
     });
     it("only counts while refusing is off, and shows both sides in numbers", async () => {
-      const log = spyOn(console, "log").mockImplementation(() => {});
-      try {
         const { portal, statuses } = await make(open(), {}, { refuse: false });
         expect(await statuses("a1", "a2", "a1", "a1", "app")).toEqual([200, 200, 200, 200, 200]);
         expect(await (await portal.fetch(new Request("http://portal.test/api/person-limit"))).json()).toEqual({ perDay: 2, refuse: false, people: { requests: 4, atLimit: 1 }, ours: { requests: 1 } });
-        expect(log.mock.calls.flat().filter((m) => String(m).startsWith("person limit"))).toEqual(["person limit: account 7 is past 2 today; only counted"]);
         const cfg = (await (await portal.fetch(new Request("http://portal.test/api/config"))).json()) as { limits: object };
         expect(cfg.limits).not.toHaveProperty("perPerson"); // the console must not promise a limit that is not on
-      } finally { log.mockRestore(); }
     });
   });
 }
+
+const words = (...parts: (string | Error)[]) => new ReadableStream<Uint8Array>({
+  pull(c) {
+    const p = parts.shift();
+    if (p === undefined) c.close();
+    else if (p instanceof Error) c.error(p);
+    else c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: p } }] })}\n\n`));
+  },
+});
+const EMPTY = { choices: [{ message: { content: "" } }] };
+for (const [what, answer, count] of [
+  ["a stream with words", () => new Response(words("", "hi"), { headers: { "content-type": "text/event-stream" } }), 1],
+  ["a stream that breaks after its first word", () => new Response(words("hi", new Error("gone")), { headers: { "content-type": "text/event-stream" } }), 1],
+  ["a stream that breaks before its first word", () => new Response(words("", new Error("gone")), { headers: { "content-type": "text/event-stream" } }), 0],
+  ["a stream with no words", () => new Response(words(""), { headers: { "content-type": "text/event-stream" } }), 0],
+  ["an empty answer", () => Response.json(EMPTY), 0],
+  ["a tool call", () => Response.json({ choices: [{ message: { content: null, tool_calls: [{}] } }] }), 1],
+] as const) {
+  it(`counts ${count} for ${what}`, async () => {
+    const { store } = d1();
+    const { chat } = await make(store, { upstream: async () => answer() });
+    await (await chat("a1")).text().catch(() => {});
+    expect(await store.personDay(TODAY())).toEqual({ "7": count });
+  });
+}
+
+it("does not trace a person at their own limit as a problem", async () => {
+  const { chat } = await make(d1().store, {}, { perDay: 1 });
+  await chat("a1");
+  const res = await chat("a1");
+  expect(callEvents("/v1/chat/completions", "POST", res.status, 5, res.headers.has(PERSON_LIMIT_HEADER))).toEqual([]);
+  expect(callEvents("/v1/chat/completions", "POST", 429, 5)).toHaveLength(1);
+});
 
 it("answers when the count is down", async () => {
   const { sql, store } = d1();
