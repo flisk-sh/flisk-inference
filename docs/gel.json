@@ -56,9 +56,25 @@
     "public-tmp-dir": "report",
     "sri-integrity": "report",
     "docker-pip-binary": "report",
-    "vite-client-types": "report"
+    "vite-client-types": "report",
+    "said-untested": "report",
+    "browser-tests-run": "report",
+    "endowment": "report",
+    "crawl-loop": "report",
+    "redundant-npm-install": "report",
+    "shared-legal-pages": "report",
+    "third-party-hosts": "report",
+    "workflow-pipe-to-shell": "report",
+    "file-url-path": "report",
+    "path-outside": "report",
+    "unread-page": "report",
+    "shared-files": "report"
   },
-  "tests_with_change": { "exempt": ["services/app/web/src/service-jwt.js"] },
+  "tests_with_change": {
+    "exempt": [
+      "services/app/web/src/service-jwt.js"
+    ]
+  },
   "five_second": {
     "pages": [],
     "rendered": {
