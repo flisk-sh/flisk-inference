@@ -1,4 +1,4 @@
-// gel:shared flisk-session/flisk-session.js 6c67507e
+// gel:shared flisk-session/flisk-session.js 8295b876
 // Sign-in for a Flisk site, through login.flisk.si (flisk-sh/connectors ADR 0126, 0133 and 0142). No packages, no database.
 // Runs in a Worker, in bun and in node. A site never writes its own version of this: change the source in flisk-sh/gel.
 //
@@ -13,9 +13,10 @@
 // env: PUBLIC_ORIGIN, SESSION_SECRET (a secret of this site only), LOGIN_PUBLIC_KEY, and LOGIN_ORIGIN (https://login.flisk.si).
 
 /**
- * @typedef {{ login: string, id: number, createdAt?: string }} Person  The GitHub name, GitHub's own number for the account, and,
- *   only right after a sign-in, when GitHub made the account (to notice a name that somebody else had before).
- * @typedef {{ login: string, id: number, since: number }} User  since: when the person last signed in, in milliseconds.
+ * @typedef {{ login: string, id: number, createdAt?: string, authTime?: number }} Person  The GitHub name, GitHub's own number for
+ *   the account, and, only right after a sign-in, when GitHub made the account (to notice a name that somebody else had before) and
+ *   authTime: when they last came back from GitHub, in seconds. It is long ago when they picked the account from login's list.
+ * @typedef {{ login: string, id: number, since: number }} User  since: when they last came back from GitHub, in milliseconds.
  * @typedef {{ PUBLIC_ORIGIN: string, SESSION_SECRET?: string, LOGIN_PUBLIC_KEY?: string, LOGIN_ORIGIN?: string }} SessionEnv
  */
 
@@ -57,7 +58,7 @@ export async function verifyLoginToken(token, publicKey, audience, now = Date.no
     const key = await crypto.subtle.importKey('raw', bytes(publicKey), 'Ed25519', false, ['verify']);
     if (!(await crypto.subtle.verify('Ed25519', key, bytes(sig), enc.encode(payload)))) return null;
     const p = parse(payload);
-    return p.aud === audience && p.exp * 1000 > now && isPerson(p) ? { login: p.login, id: p.id, ...(typeof p.created_at === 'string' && { createdAt: p.created_at }) } : null;
+    return p.aud === audience && p.exp * 1000 > now && isPerson(p) ? { login: p.login, id: p.id, ...(typeof p.created_at === 'string' && { createdAt: p.created_at }), ...(Number.isSafeInteger(p.auth_time) && { authTime: p.auth_time }) } : null;
   } catch {
     return null;
   }
@@ -90,7 +91,7 @@ export function fliskSession({ slug, days = 30, donePath = '/auth/done' }) {
 
     /**
      * To login.flisk.si and back to donePath. ?next= is where the person goes after; ?switch=1 opens the account picker,
-     * and ?as=<GitHub name> suggests that account in it.
+     * ?again=1 goes to GitHub again and never to login's list (for what asks isFresh), and ?as=<GitHub name> suggests that account in both.
      * The session they have now stays until the new sign-in is complete.
      * @param {Request} request @param {SessionEnv} env @param {{ next?: string }} [options]
      */
@@ -99,7 +100,8 @@ export function fliskSession({ slug, days = 30, donePath = '/auth/done' }) {
       const state = crypto.randomUUID();
       const to = new URL('/start', env.LOGIN_ORIGIN || 'https://login.flisk.si');
       to.searchParams.set('return', `${env.PUBLIC_ORIGIN}${donePath}?s=${state}`);
-      if (query.get('switch') === '1') to.searchParams.set('prompt', 'select_account');
+      if (query.get('again') === '1') to.searchParams.set('prompt', 'login');
+      else if (query.get('switch') === '1') to.searchParams.set('prompt', 'select_account');
       const as = query.get('as') || '';
       if (NAME.test(as)) to.searchParams.set('login_hint', as);
       const next = encodeURIComponent(safeNext(options.next ?? query.get('next')));
@@ -133,11 +135,12 @@ export function fliskSession({ slug, days = 30, donePath = '/auth/done' }) {
     clearState: (env) => cookie(env, names(env).state, '', 0),
 
     /** The set-cookie line that signs this person in: a JWT (HS256) for this site only. @param {SessionEnv} env @param {Person} user */
-    async cookie(env, { login, id }, now = Date.now()) {
+    async cookie(env, { login, id, authTime }, now = Date.now()) {
       if (!env.SESSION_SECRET) throw new Error('SESSION_SECRET is not set');
       if (!isPerson({ login, id })) throw new Error('not a person');
       const iat = Math.floor(now / 1000);
-      const claims = { aud: env.PUBLIC_ORIGIN, login, id, auth_time: iat, iat, exp: iat + seconds };
+      // A pick from login's list is not a new sign-in, so it must not count as fresh (flisk-sh/connectors ADR 0139).
+      const claims = { aud: env.PUBLIC_ORIGIN, login, id, auth_time: Math.min(authTime ?? iat, iat), iat, exp: iat + seconds };
       const body = `${b64u(enc.encode('{"alg":"HS256","typ":"JWT"}'))}.${b64u(enc.encode(JSON.stringify(claims)))}`;
       return cookie(env, names(env).session, `${body}.${b64u(await crypto.subtle.sign('HMAC', await macKey(env.SESSION_SECRET), enc.encode(body)))}`, seconds);
     },
