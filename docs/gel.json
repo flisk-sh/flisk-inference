@@ -68,7 +68,9 @@
     "file-url-path": "report",
     "path-outside": "report",
     "unread-page": "report",
-    "shared-files": "report"
+    "shared-files": "report",
+    "stale-lockfile": "report",
+    "security-txt-expiry": "report"
   },
   "tests_with_change": {
     "exempt": [
