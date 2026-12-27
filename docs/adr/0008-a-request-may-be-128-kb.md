@@ -10,8 +10,9 @@ the person read "the free AI is busy" and trying again could never help.
 
 ## Decision
 
-- A request may be 128 KB. The free models of Wolf take far longer prompts than that (131,072 tokens or more is usual, 128 KB is about 32,000).
-- A longer one still gets 413. The limits per minute, per day and per person stay as they are, so nobody can use up more calls than before.
+- A request may be 128 KB. That is about 32,000 tokens. Chat's model, Qwen3.8 27B, [takes 262,144](https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/).
+- A longer one still gets 413. The limits per minute, per day and per person stay as they are, so nobody gets more calls than before. A long question uses more of the
+  daily neuron budget; when that is used up, the free models of OpenRouter answer, as before.
 
 ## How it is checked
 
