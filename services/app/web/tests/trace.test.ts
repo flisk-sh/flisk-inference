@@ -15,6 +15,11 @@ test("a refused, failed or slow model call is one row", () => {
   expect(callEvents("/v1/guest/messages", "POST", 429, 50)).toEqual([]);
 });
 
+test("a busy free backup is a limit, and any other 5xx stays an error", () => {
+  expect(callEvents("/v1/chat/completions", "POST", 503, 50, false, true)).toMatchObject([{ kind: "capped", status: 503 }]);
+  expect(callEvents("/v1/chat/completions", "POST", 503, 50)).toMatchObject([{ kind: "error" }]);
+});
+
 test("sendTrace does nothing without a key, uses the binding, and never throws", async () => {
   let n = 0;
   await sendTrace({}, { route: "/a", kind: "error", why: "x" }, (async () => { n++; return new Response(); }) as unknown as typeof fetch);

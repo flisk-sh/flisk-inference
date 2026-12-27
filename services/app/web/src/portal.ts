@@ -10,6 +10,7 @@ import { llmsTxt } from "./llms";
 import { openaiUpstream } from "./openai";
 import { meterStream, SSE_HEADERS, watchForAnswer, wholeAsChunks } from "./sse";
 import { open, PROVIDERS, seal } from "./providers";
+import { BUSY_HEADER } from "./backup";
 import { PERSON_LIMIT_HEADER } from "./trace";
 import { pickerHtml, PICKER_JS } from "./picker";
 import { anthropicError, messageAsEvents, type agentUpstream } from "./anthropic";
@@ -149,7 +150,7 @@ a{display:inline-block;background:#22c55e;color:#04120a;font:600 12px ui-monospa
 const wantsHtml = (req: Request) => req.method === "GET" && (req.headers.get("accept") ?? "").includes("text/html");
 
 export function createPortal(opts: PortalOptions) {
-  const maxBody = opts.maxBody ?? 64 * 1024;
+  const maxBody = opts.maxBody ?? 128 * 1024; // chat's longest instructions are 80,000 characters (docs/adr/0008)
   const ratePerMinute = opts.ratePerMinute ?? 30;
   const maxActiveKeys = opts.maxActiveKeys ?? 10;
   const doFetch = opts.fetchImpl ?? fetch;
@@ -177,6 +178,8 @@ export function createPortal(opts: PortalOptions) {
   let statusCache: { at: number; ok: Promise<boolean> } | undefined;
   let personCache: { at: number; body: unknown } | undefined;
 
+  // The mark of a busy backup (backup.ts) stays on the answer, so that the traces can tell it from a fault.
+  const answerHeaders = (up: Response) => ({ "content-type": up.headers.get("content-type") ?? "application/json", ...(up.headers.has(BUSY_HEADER) ? { [BUSY_HEADER]: "1" } : {}) });
   const json = (code: number, body: unknown, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body), { status: code, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
   const redirect = (to: string, headers: Record<string, string> = {}) => new Response(null, { status: 302, headers: { location: to, ...headers } });
@@ -253,7 +256,7 @@ export function createPortal(opts: PortalOptions) {
     if (used.neurons + worst > fb.dailyNeurons) return json(429, { error: { message: `the ${fb.publicModel} daily budget is used up; it resets at 00:00 UTC` } });
     const up = await fb.upstream("/v1/chat/completions", { method: "POST", headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(120_000) });
     // A failed call is not counted, as for the other models.
-    if (!up.ok) return new Response(await up.text(), { status: up.status, headers: { "content-type": up.headers.get("content-type") ?? "application/json" } });
+    if (!up.ok) return new Response(await up.text(), { status: up.status, headers: answerHeaders(up) });
     const spent = (u: { prompt_tokens?: number; completion_tokens?: number } | undefined) => (u?.prompt_tokens ?? 0) * fb.perInputToken + (u?.completion_tokens ?? 0) * fb.perOutputToken;
     if (up.body && (up.headers.get("content-type") ?? "").includes("text/event-stream")) {
       return new Response(meterStream(up.body, (u) => opts.store.fallbackUse(keyId, day, spent(u))), { headers: SSE_HEADERS });
@@ -648,7 +651,7 @@ export function createPortal(opts: PortalOptions) {
           let first: { message?: { content?: unknown; tool_calls?: unknown } } | undefined;
           try { first = (JSON.parse(text) as { choices?: Array<typeof first> }).choices?.[0]; } catch { /* another shape: an answer */ }
           if (!up.ok || (first?.message && !first.message.content && !first.message.tool_calls)) await giveBack();
-          return new Response(text, { status: up.status, headers: { "content-type": up.headers.get("content-type") ?? "application/json" } });
+          return new Response(text, { status: up.status, headers: answerHeaders(up) });
         } catch (e) { await giveBack(); throw e; }
       };
       const finish = async (up: Response, sendStream: (s: ReadableStream<Uint8Array>) => Response): Promise<Response> => {
@@ -667,7 +670,7 @@ export function createPortal(opts: PortalOptions) {
         await opts.store.recordUse(key.id, today, { input: usage?.prompt_tokens ?? 0, output: usage?.completion_tokens ?? 0, neurons: spent(usage) });
         if (wantsStream) { try { return sendStream(wholeAsChunks(JSON.parse(text))); } catch { /* send it as it came */ } }
       }
-      return new Response(text, { status: up.status, headers: { "content-type": up.headers.get("content-type") ?? "application/json" } });
+      return new Response(text, { status: up.status, headers: answerHeaders(up) });
       };
       // cogito: answer at once (hello + "thinking") and run the model inside the stream, so a slow model is not silent. Auth, limits and body
       // checks above still fail fast as plain JSON; a failure after the first byte becomes an `e` frame.
@@ -696,7 +699,8 @@ export function createPortal(opts: PortalOptions) {
         const status = (e as { status?: number }).status;
         if (status === 413) return json(413, { error: "body too large" });
         if (e instanceof SyntaxError) return json(400, { error: "invalid JSON" });
-        console.error(e);
+        // One line with the cause first: Traces keeps one line of an error, and of a printed stack that was "at async worker.js" (docs/adr/0007).
+        console.error(`${new URL(req.url).pathname} failed: ${(e as Error)?.name ?? "Error"}: ${(e as Error)?.message ?? e}`.replace(/[\r\n]+/g, " "));
         return json(500, { error: "server error" });
       }
     },
