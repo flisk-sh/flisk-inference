@@ -150,7 +150,7 @@ a{display:inline-block;background:#22c55e;color:#04120a;font:600 12px ui-monospa
 const wantsHtml = (req: Request) => req.method === "GET" && (req.headers.get("accept") ?? "").includes("text/html");
 
 export function createPortal(opts: PortalOptions) {
-  const maxBody = opts.maxBody ?? 64 * 1024;
+  const maxBody = opts.maxBody ?? 128 * 1024; // chat's longest instructions are 80,000 characters (docs/adr/0008)
   const ratePerMinute = opts.ratePerMinute ?? 30;
   const maxActiveKeys = opts.maxActiveKeys ?? 10;
   const doFetch = opts.fetchImpl ?? fetch;

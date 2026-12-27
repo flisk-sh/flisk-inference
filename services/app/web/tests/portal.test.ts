@@ -286,6 +286,13 @@ describe("/v1 proxy", () => {
     const { key } = await newKey(p, await login(p));
     expect((await p.fetch(chat(key, { model: "m", pad: "x".repeat(500) }))).status).toBe(413);
   });
+  // Chat's instructions for an interface with a connector are about 80,000 characters. Each was refused before (docs/adr/0008).
+  it("answers chat's longest question, and refuses one over 128 KB", async () => {
+    const p = make();
+    const { key } = await newKey(p, await login(p));
+    expect((await p.fetch(chat(key, { model: "m", messages: [{ role: "system", content: "x".repeat(80_000) }] }))).status).toBe(200);
+    expect((await p.fetch(chat(key, { model: "m", messages: [{ role: "system", content: "x".repeat(129 * 1024) }] }))).status).toBe(413);
+  });
   it("does not meter a failed upstream call", async () => {
     const p = make({ fetchImpl: (async () => new Response('{"error":"down"}', { status: 502 })) as unknown as typeof fetch });
     const cookie = await login(p);
@@ -475,7 +482,7 @@ describe("free tier limits", () => {
   });
   it("lists every free limit in /api/config so the console can show them", async () => {
     const cfg = (await (await make({ dailyLimit: 100 }).fetch(req("/api/config"))).json()) as { limits: Record<string, number> };
-    expect(cfg.limits).toEqual({ perMinute: 30, perDay: 100, maxKeys: 10, maxOutputTokens: 1024, maxBodyKb: 64 });
+    expect(cfg.limits).toEqual({ perMinute: 30, perDay: 100, maxKeys: 10, maxOutputTokens: 1024, maxBodyKb: 128 });
   });
   it("says beta and the daily limit in /api/config", async () => {
     const cfg = (await (await make({ beta: true, dailyLimit: 300 }).fetch(req("/api/config"))).json()) as { beta: boolean; dailyLimit: number };
