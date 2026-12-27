@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { freeBackup, modelList, withBackup } from "../src/backup";
+import { BUSY_HEADER, freeBackup, modelList, withBackup } from "../src/backup";
 import { workersAiProbe } from "../src/workers-ai";
 
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
@@ -54,6 +54,39 @@ describe("freeBackup", () => {
   });
   it("is unhealthy when the key is refused", async () => {
     expect(await make({ key: () => new Response("", { status: 401 }) }).healthy(AbortSignal.timeout(1000))).toBe(false);
+  });
+  // 2026-12-27: the first bytes came, the rest did not, and the time limit ended the reading. That error was caught by nobody: a 500 "server error".
+  it("asks the next list when an answer starts and breaks off", async () => {
+    const half = () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(" ")); c.error(new DOMException("The operation was aborted due to timeout", "TimeoutError")); } }));
+    const b = make({ "a,b,c": half, d: () => answer("hello") });
+    expect((await b.upstream("/v1/chat/completions", hi)).status).toBe(200);
+    expect(b.asked).toEqual(["a,b,c", "d"]);
+    expect((await make({ "a,b,c": half, d: half }).upstream("/v1/chat/completions", hi)).status).toBe(503);
+  });
+  it("asks free models not to think, and to think little when they refuse that", async () => {
+    const sent: Array<{ reasoning: unknown; max_tokens: number }> = [];
+    const fetchImpl = (async (_: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      sent.push({ reasoning: body.reasoning, max_tokens: body.max_tokens });
+      return body.reasoning.effort === "none" ? new Response("reasoning is mandatory", { status: 400 }) : answer("hello");
+    }) as unknown as typeof fetch;
+    const b = freeBackup({ key: "k", models: ["a"], publicModel: "flisk-wolf", preludes: { "flisk-wolf": [], chat: [] }, maxTokens: 2048, fetchImpl });
+    expect((await b.upstream("/v1/chat/completions", hi)).status).toBe(200);
+    expect(sent).toEqual([{ reasoning: { effort: "none" }, max_tokens: 2048 }, { reasoning: { effort: "low" }, max_tokens: 3048 }]);
+  });
+  it("gives up all lists together after one limit, and says that it was busy", async () => {
+    let asked = 0;
+    const silent = ((_: string, init: RequestInit) => { asked++; return new Promise((_ok, no) => init.signal?.addEventListener("abort", () => no(init.signal?.reason))); }) as unknown as typeof fetch;
+    const b = freeBackup({ key: "k", models: ["a", "b", "c", "d", "e", "f", "g", "h", "i"], publicModel: "flisk-wolf", preludes: { "flisk-wolf": [], chat: [] }, maxTokens: 2048, fetchImpl: silent, listMs: 40, totalMs: 60 });
+    const res = await b.upstream("/v1/chat/completions", hi);
+    expect(res.status).toBe(503);
+    expect(res.headers.get(BUSY_HEADER)).toBe("1");
+    expect(asked).toBe(2);
+  });
+  it("does not call a refused key busy", async () => {
+    const no = () => new Response("", { status: 401 });
+    const b = make({ "a,b,c": no, d: no });
+    for (let i = 0; i < 2; i++) expect((await b.upstream("/v1/chat/completions", hi)).headers.has(BUSY_HEADER)).toBe(false);
   });
   it("reads the model list", () => { expect(modelList(" a, b,")).toEqual(["a", "b"]); expect(modelList("")).toHaveLength(1); });
 });

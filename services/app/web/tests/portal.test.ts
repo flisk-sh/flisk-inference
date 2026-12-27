@@ -638,3 +638,25 @@ describe("site icons", () => {
     expect((await make().fetch(req("/icon.svg"))).status).toBe(404);
   });
 });
+
+describe("a failure says its cause (docs/adr/0007)", () => {
+  const ask = async (portal: ReturnType<typeof make>) => {
+    const { key } = await newKey(portal, await login(portal));
+    return portal.fetch(req("/v1/chat/completions", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "hi" }] }) }));
+  };
+  it("logs one line with the cause and no stack", async () => {
+    const lines: unknown[][] = [];
+    const real = console.error;
+    console.error = (...a: unknown[]) => { lines.push(a); };
+    try {
+      const res = await ask(make({ upstream: async () => { throw new DOMException("it broke", "TimeoutError"); } }));
+      expect(res.status).toBe(500);
+    } finally { console.error = real; }
+    expect(lines).toEqual([["/v1/chat/completions failed: TimeoutError: it broke"]]);
+  });
+  it("keeps the mark of a busy backup on the answer", async () => {
+    const res = await ask(make({ upstream: async () => Response.json({ error: { message: "busy" } }, { status: 503, headers: { "x-flisk-busy": "1" } }) }));
+    expect(res.status).toBe(503);
+    expect(res.headers.get("x-flisk-busy")).toBe("1");
+  });
+});

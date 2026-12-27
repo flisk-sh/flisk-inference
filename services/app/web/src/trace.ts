@@ -18,12 +18,13 @@ export async function sendTrace(env: TraceEnv, event: TraceEvent, fetchImpl: typ
 export const PERSON_LIMIT_HEADER = "x-flisk-limit";
 
 // What a finished model call says about itself, from its status and time alone. A normal call returns [].
-export function callEvents(path: string, method: string, status: number, ms: number, personLimit = false): TraceEvent[] {
+export function callEvents(path: string, method: string, status: number, ms: number, personLimit = false, backupBusy = false): TraceEvent[] {
   const guest = path === "/v1/guest/messages";
   if (method !== "POST" || !(guest || path === "/v1/chat/completions")) return [];
   const route = path;
   if (status === 429 && (guest || personLimit)) return []; // a visitor or a person at their own daily share: the limit works as it should
   if (status === 429) return [{ route, kind: "capped", why: "a model call was refused: a daily limit or the neuron budget", status, ms }];
+  if (backupBusy) return [{ route, kind: "capped", why: "today's free part is used up, and every free backup model was busy", status, ms }];
   if (status >= 500) return [{ route, kind: "error", why: `a model call failed with ${status}`, status, ms }];
   if (ms > SLOW_MS) return [{ route, kind: "slow", why: `a model call took ${Math.round(ms / 1000)} s`, status, ms }];
   return [];
