@@ -124,7 +124,7 @@ export const ICONS = ["/icon.svg", "/favicon.ico", "/apple-touch-icon.png", "/og
 
 // RFC 9116 contact for security researchers, published at /.well-known/security.txt.
 export const securityTxt = (publicUrl: string) => `Contact: https://github.com/flisk-sh/flisk-inference/security/advisories/new
-Expires: 2027-06-01T00:00:00Z
+Expires: 2027-12-01T00:00:00Z
 Preferred-Languages: en
 Canonical: ${publicUrl}/.well-known/security.txt
 `;
