@@ -3,7 +3,8 @@
 Send `Authorization: Bearer <FLISK_API_KEY>` with each request. Use
 `Content-Type: application/json` unless you are uploading an audio file.
 Examples below show the Worker routes and the configured defaults in
-[wrangler.toml](../services/app/web/wrangler.toml).
+[wrangler.toml](../services/app/web/wrangler.toml). A program can read the same at
+[/openapi.json](https://inference.flisk.si/openapi.json) (`services/app/web/src/openapi.ts`).
 
 **Live Workers AI verification is pending.** Local contract tests exercise
 these requests with mocked model responses. The live binding, model inputs,

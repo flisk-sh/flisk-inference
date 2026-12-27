@@ -10,7 +10,7 @@ type Json = Record<string, unknown>;
 export const GUEST_PATH = "/v1/guest/messages";
 export const GUEST_MAX_BODY = 32 * 1024;
 export const GUEST_MAX_TOKENS = 700;
-const MAX_MESSAGES = 10;
+export const MAX_MESSAGES = 10;
 const PER_MINUTE = 20;
 
 export interface GuestCounter {

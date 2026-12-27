@@ -16,6 +16,7 @@ import { imageOptions } from "./images";
 import { fallbackConfig } from "./fallback";
 import { createGuest, d1GuestCounter } from "./guest";
 import { createGuestSpeech, groqSpeech } from "./guest-speech";
+import { openapiResponse } from "./openapi";
 import { createPortal } from "./portal";
 import { personRoutes } from "./person";
 import { servicePerson } from "./service-callers";
@@ -92,6 +93,8 @@ function handle(req: Request, env: Env): Promise<Response> {
   {
     // The public model list for Flisk apps: no key needed, nothing secret in it.
     if (req.method === "GET" && new URL(req.url).pathname === "/v1/catalog") return Promise.resolve(catalogResponse());
+    // Here and not in portal.ts: a copy that somebody hosts themselves has fewer calls than it describes.
+    if (req.method === "GET" && new URL(req.url).pathname === "/openapi.json") return Promise.resolve(openapiResponse(env.PUBLIC_URL));
     // Models that run in the visitor's tab (see browser-models.ts): public, and not in the catalog every picker draws from.
     if (req.method === "GET" && new URL(req.url).pathname === "/v1/browser-models") return Promise.resolve(browserModelsResponse());
     // The page those models run in, for another *.flisk.si site to put in an iframe (see browser-runner.ts).
