@@ -700,7 +700,7 @@ export function createPortal(opts: PortalOptions) {
         if (status === 413) return json(413, { error: "body too large" });
         if (e instanceof SyntaxError) return json(400, { error: "invalid JSON" });
         // One line with the cause first: Traces keeps one line of an error, and of a printed stack that was "at async worker.js" (docs/adr/0007).
-        console.error(`${new URL(req.url).pathname} failed: ${(e as Error)?.name ?? "Error"}: ${(e as Error)?.message ?? e}`);
+        console.error(`${new URL(req.url).pathname} failed: ${(e as Error)?.name ?? "Error"}: ${(e as Error)?.message ?? e}`.replace(/[\r\n]+/g, " "));
         return json(500, { error: "server error" });
       }
     },
