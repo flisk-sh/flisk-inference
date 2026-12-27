@@ -40,6 +40,7 @@ Over all of them stands this service's ceiling of 1,900 neurons a day ([ADR-0012
 - **It first only counted.** The accounts outside it are listed in `OUR_ACCOUNTS`, and nobody wrote down which account made which app's key. `GET /api/person-limit` shows, in numbers only, if a request of an app counts under `ours`. A live request of each of the five apps did, so refusing is on. `PERSON_LIMIT_REFUSES = "0"` goes back to counting.
 - **The count is one small row for each person a day, in D1.** A request writes it once, in the same statement that checks it. A refused request writes nothing. If only this count fails, the request goes through, because the shared limits still hold.
 - A request that got no answer is given back.
+- **Flisk Search asks for a person** when their key of Search calls `/v1/answer` ([connectors ADR 0172](https://github.com/flisk-sh/connectors/blob/main/docs/adr/0172-search-asks-inference-for-an-answer.md)). It is one of their 20, and never runs on their saved account.
 
 ## What a saved account does not cover yet
 

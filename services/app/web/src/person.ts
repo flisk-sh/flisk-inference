@@ -29,7 +29,7 @@ async function read(db: D1, { githubId }: Person) {
     all(db, "SELECT day, requests FROM person_days WHERE user_id = ? ORDER BY day", id),
     all(db, "SELECT provider, model, updated FROM provider_keys WHERE user_id = ?", id),
   ]);
-  if (!users.length && !keys.length && !provider.length) return {};
+  if (!users.length && !keys.length && !provider.length && !free.length) return {};
   return {
     account: users[0] ?? null,
     flisk_keys: keys.map((k) => ({ ...k, revoked: k.revoked === 1 })),
@@ -58,6 +58,8 @@ async function forgetOldCopy(db: D1, id: string) {
 async function remove(db: D1, { githubId }: Person, now: number) {
   const id = String(githubId);
   const known = await db.prepare("SELECT 1 AS some FROM users WHERE id = ?").bind(id).first();
+  // Search asked for an answer for them (service-callers.ts), and they never signed in here.
+  const onlyCounted = !known && await db.prepare("SELECT 1 AS some FROM person_days WHERE user_id = ?").bind(id).first();
   await forgetOldCopy(db, id);
   // One batch is one transaction: the keys stop working and the sealed AI key is gone, or nothing is.
   await db.batch([
@@ -69,13 +71,14 @@ async function remove(db: D1, { githubId }: Person, now: number) {
     db.prepare("DELETE FROM users WHERE id = ?").bind(id),
   ]);
   const day = (days: number) => new Date((now + days * 24 * HOUR) * 1000).toISOString().slice(0, 10);
+  const backups = { what: "Copies in our provider's backups", why: "They cannot be deleted one by one. They expire by themselves.", until: day(BACKUP_DAYS) };
   return {
     status: "completed" as const,
     stays: known ? [
       { what: "The key of your own AI provider, if you saved one", why: "Inference deleted its copy. Only you can end the key itself, where you made it.", until: null },
       { what: "Counts of pictures made under your GitHub name", why: "They hold a name and a number, and end by themselves.", until: day(DRAW_DAYS) },
-      { what: "Copies in our provider's backups", why: "They cannot be deleted one by one. They expire by themselves.", until: day(BACKUP_DAYS) },
-    ] : [],
+      backups,
+    ] : onlyCounted ? [backups] : [],
   };
 }
 

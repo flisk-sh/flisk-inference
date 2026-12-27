@@ -82,8 +82,9 @@ export interface PortalOptions {
   maxActiveKeys?: number;             // per user
   allowedLogins?: string[];           // only these GitHub logins may sign in (case-insensitive); empty or missing: anyone
   bootstrapKey?: string;              // a fixed API key accepted from the start, for a preview that has no sign-in
-  // Another Flisk service that calls /api/keys or /api/usage for a person (service-callers.ts). null: the request carries no service token.
+  // Another Flisk service that calls /api/keys, /api/usage or chat for a person (service-callers.ts). null: the request carries no service token.
   service?: (req: Request) => Promise<ServicePerson | null>;
+  serviceModel?: string;              // the one model such a chat call may name. Missing: none
   fetchImpl?: typeof fetch;           // for tests
 }
 export interface User { id: string; login: string; name: string; avatar: string; created: string }
@@ -504,10 +505,18 @@ export function createPortal(opts: PortalOptions) {
       // Opt-in: a POST that accepts cogito frames gets them (stream is forced on, the SSE events are re-framed). Everyone else is unchanged.
       const co = req.method === "POST" && path === "/v1/chat/completions" && wantsCogito(req);
       const sendStream = (s: ReadableStream<Uint8Array>) => co ? new Response(cogitoFrames(s, cogitoLevel(req)), { headers: COGITO_HEADERS }) : new Response(s, { headers: SSE_HEADERS });
+      // Another Flisk service asks for a person: the person's free requests are counted, and the use of all of them is in one row for that service.
+      const service = opts.service && req.method === "POST" && path === "/v1/chat/completions" ? await opts.service(req) : null;
+      if (service && "refused" in service) {
+        console.warn(JSON.stringify({ service_token_refused: service.refused }));
+        return json(401, { error: { code: "unauthorized", message: "service token refused", type: "invalid_request_error" } });
+      }
+      if (service && !listed(service.login)) return json(403, { error: { message: `@${service.login} is not on the list yet` } });
+      if (service && (!opts.serviceModel || (await readJson(req.clone())).model !== opts.serviceModel)) return json(400, { error: { message: "a service may only use the chat model" } });
       const m = /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "") ?? (opts.agent ? /^(.+)$/.exec(req.headers.get("x-api-key") ?? "") : null);
       const hash = m ? sha(m[1]) : "";
       const db = await opts.store.load(hash);
-      const key = m ? db.keys.find((k) => !k.revoked && k.hash === hash) : undefined;
+      const key: Pick<Key, "id" | "userId" | "daily"> | undefined = service ? { id: `service-${service.caller}`, userId: String(service.id) } : m ? db.keys.find((k) => !k.revoked && k.hash === hash) : undefined;
       if (path === "/v1/images/generate") {
         if (!key) return imageError(401, "invalid_api_key", "invalid or missing API key");
         return opts.images ? imageDraw(req, opts.images) : json(404, { error: { message: "not found" } });
@@ -534,7 +543,7 @@ export function createPortal(opts: PortalOptions) {
       }
       // An image (or the vision model's name) on chat: answered by vision.ts with its own limits. Checked before the chat limits, so a
       // refused or invalid image costs nothing, and the chat model's upstream never sees it.
-      if (opts.vision && req.method === "POST" && path === "/v1/chat/completions") {
+      if (opts.vision && !service && req.method === "POST" && path === "/v1/chat/completions") {
         const v = opts.vision;
         const check = visionCheck(await req.clone().text(), { publicModel: v.publicModel, forceStream: co });
         if (check) {
@@ -563,9 +572,10 @@ export function createPortal(opts: PortalOptions) {
       if (req.method === "GET" && path === "/v1/models" && opts.allowedModels?.length)
         return json(200, { object: "list", data: opts.allowedModels.map((id) => ({ id, object: "model", owned_by: opts.name ?? "portal" })) });
       const now = Date.now();
-      const recent = (rate.get(key.id) ?? []).filter((t) => now - t < 60_000);
+      const rateId = service ? `${key.id}:${key.userId}` : key.id;
+      const recent = (rate.get(rateId) ?? []).filter((t) => now - t < 60_000);
       if (recent.length >= ratePerMinute) return json(429, { error: { code: "rate_limited", message: `rate limit: ${ratePerMinute} requests per minute` } });
-      rate.set(key.id, [...recent, now]);
+      rate.set(rateId, [...recent, now]);
       const today = new Date().toISOString().slice(0, 10);
       // POST /v1/choices: one Workers AI model under its own daily call budget. Its calls count only there (see recordUse).
       if (opts.choices && req.method === "POST" && path === "/v1/choices") {
@@ -582,7 +592,7 @@ export function createPortal(opts: PortalOptions) {
       }
       // A person who saved their own provider runs on that account: it is theirs to pay for, so the shared daily limit and the
       // Workers AI budget do not apply, and the call is not counted in them.
-      const saved = opts.ownProviders && req.method === "POST" ? await opts.store.getProvider(key.userId) : null;
+      const saved = opts.ownProviders && !service && req.method === "POST" ? await opts.store.getProvider(key.userId) : null;
       const ownKey = saved ? open(secret, saved.sealed) : null;
       if (saved && ownKey && opts.ownProviders) {
         const parsed = await readJson(req);
@@ -635,7 +645,7 @@ export function createPortal(opts: PortalOptions) {
       const upstreamFn = spill && opts.overflow ? opts.overflow.upstream : upstream;
       // The person's own part of the free requests, last of the checks: a request that the shared limits refuse does not count.
       const counted = opts.personLimit && req.method === "POST" ? await countPerson(key.userId, today, opts.personLimit) : "free";
-      if (counted === "refused") return json(429, { error: { code: "person_limit_reached", type: "rate_limit_error", message: `your ${opts.personLimit?.perDay} free chat requests for today are used up; they are back at 00:00 UTC. To go on now, save the key of your own AI account at ${opts.publicUrl}/?section=model` } }, { [PERSON_LIMIT_HEADER]: "person" });
+      if (counted === "refused") return json(429, { error: { code: "person_limit_reached", type: "rate_limit_error", message: `your ${opts.personLimit?.perDay} free chat requests for today are used up; they are back at 00:00 UTC.${service ? "" : ` To go on now, save the key of your own AI account at ${opts.publicUrl}/?section=model`}` } }, { [PERSON_LIMIT_HEADER]: "person" });
       const askUpstream = async () => {
         const init = () => ({ method: req.method, headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(120_000) });
         const first = await upstreamFn(path, init());
