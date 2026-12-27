@@ -27,7 +27,8 @@ const LOGIN: Json = { type: "string", pattern: "^[A-Za-z0-9_.-]{1,64}$" };
 const PUBLIC: Json[] = [];
 const takes = (schema: Json, more: Json = {}) => ({ required: true, content: { ...jsonOf(schema), ...more } });
 
-const MESSAGE = object({ role: words("system, user, assistant or tool."), content: { description: "Text, or a list of parts." } }, { optional: ["content"], open: true });
+// Any other role is read as the person's words, so it is not offered here.
+const MESSAGE = object({ role: { enum: ["user", "assistant"], description: "Rules for the model go in `system`, and the result of a tool in a tool_result part of a user message." }, content: { description: "Text, or a list of parts." } }, { open: true });
 // Chat reads a list of parts only for the model that sees; for the others a message with a list is left out.
 const CHAT_MESSAGE = object({
   role: words("system, user, assistant or tool."),
@@ -72,7 +73,7 @@ export const openapi = (origin: string) => ({
       post: {
         operationId: "chat",
         summary: "Answer a chat",
-        description: `OpenAI's Chat Completions. A message with one picture, or the model ${VISION_MODEL}, asks a model that sees; that answer cannot be streamed.`,
+        description: `OpenAI's Chat Completions. A message with one picture, or the model ${VISION_MODEL}, asks a model that sees; that answer cannot be streamed. Fields that are not listed here, such as tools and temperature, have no effect on our free models: use /v1/messages for tools.`,
         requestBody: takes(object({
           model: words("A name from GET /v1/models."),
           messages: list(CHAT_MESSAGE, { minItems: 1 }),
@@ -86,7 +87,7 @@ export const openapi = (origin: string) => ({
           413: problem("The body or the picture is too large."),
           429: problem("Too many calls in a minute, or a daily limit is used up. `person_limit_reached` means your own free part of the day."),
           502: problem("The model failed."),
-          503: problem("No model that sees answered."),
+          503: problem("No model that sees answered, or the free models are busy: try again in a minute."),
         },
       },
     },

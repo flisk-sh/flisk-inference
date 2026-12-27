@@ -18,7 +18,7 @@ All calls take the key as a Bearer token. Base URL: ${publicUrl}/v1
 
 ## Links
 
-- [OpenAPI description](${publicUrl}/openapi.json): every call, what it takes and what it answers.
+- [OpenAPI description](https://inference.flisk.si/openapi.json): every call, what it takes and what it answers.
 - [Home](${publicUrl}/)
 - [中文](${publicUrl}/zh/)
 - [API contracts](https://github.com/flisk-sh/flisk-inference/blob/main/docs/api-contracts.md): request examples, response shapes, error codes.

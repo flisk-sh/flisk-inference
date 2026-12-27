@@ -51,7 +51,7 @@ test("/openapi.json is served as JSON, and llms.txt links it", async () => {
   const res = await worker.fetch(new Request("https://inference.flisk.si/openapi.json"), { PUBLIC_URL: origin } as never);
   expect(res.headers.get("content-type")).toContain("application/json");
   expect(await res.json()).toEqual(doc);
-  expect(await (await portal().fetch(new Request(`${origin}/llms.txt`))).text()).toContain(`${origin}/openapi.json`);
+  expect(await (await portal().fetch(new Request(`${origin}/llms.txt`))).text()).toContain("https://inference.flisk.si/openapi.json");
 });
 
 test("it names every /v1 address of the portal and the Worker, and no other", () => {
