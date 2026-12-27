@@ -12,3 +12,9 @@
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Cache-Control: public, max-age=604800
+
+# The home page's own files change with the site, so they are asked for again after five minutes, like the page itself.
+/home/*
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cache-Control: public, max-age=300

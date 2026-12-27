@@ -1,6 +1,6 @@
 # Flisk Inference
 
-The API, console and landing page behind **[inference.flisk.si](https://inference.flisk.si)**: sign in with GitHub, create API keys, see usage, and call a small model that writes and repairs Flisk `service.json` files through an OpenAI-compatible `/v1` endpoint.
+The API, console and home page behind **[inference.flisk.si](https://inference.flisk.si)**: sign in with GitHub, create API keys, see usage, and call a small model that writes and repairs Flisk `service.json` files through an OpenAI-compatible `/v1` endpoint.
 
 Built on [flisk-template-portal](https://github.com/flisk-sh/flisk-template-portal). The model and how good it is: [flisk-model](https://github.com/flisk-sh/flisk-model).
 
@@ -8,8 +8,8 @@ See the [API contracts](docs/api-contracts.md) for request examples, response sh
 
 ## What is here
 
-- **Landing page** with live model status, code samples (curl, Python, Node) and an honest results table.
-- **Console:** overview with a 30-day chart, API keys (shown once, stored as hashes), per-key usage, docs.
+- **Home page** (`public/home.html`, `public/home/`): every kind of model behind one key, the free limits, how a busy model is skipped, and a call for each kind. English at `/`, Chinese at `/zh/` (`src/home-zh.ts`). Why it looks like this: [ADR 0009](docs/adr/0009-the-home-page-shows-every-kind-of-model.md).
+- **Console:** overview with a 30-day chart, API keys (shown once, stored as hashes), per-key usage, docs, and the use cases with real runs and an honest results table.
 - **API:** `POST /v1/chat/completions` and `GET /v1/models`, one model, 30 requests a minute per key (best-effort: counted in each Worker instance's memory, so the real limit can be higher when requests reach several instances), 1,024 output tokens, streaming (SSE) supported.
 - **Vision:** `POST /v1/chat/completions` takes one image and a question and answers in plain text (non-streaming), on Workers AI. The model name is `flisk-wolf-vision`. Its own daily limits, apart from the chat limits:
   - **Request:** the last `user` message has `content` as an array: one `{"type":"text","text":"..."}` part (optional, default "Describe this image.") and exactly one `{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}` part. PNG, JPEG or WebP only, detected by the data-URL type and the file's magic bytes. At most 3,000,000 decoded bytes. `max_tokens` up to 1,200 (default 600; a larger one is cut to 1,200).
@@ -57,7 +57,7 @@ For chat.flisk.si. The caller sends a short text (the **state**) and questions, 
 ## Examples
 
 - **[`examples/ci/suggest-fixes.sh`](examples/ci/suggest-fixes.sh):** runs `flisk config verify --json` and, for each rejected `service.json`, asks the model for the smallest fix and writes it next to the file as `service.json.suggested` with a diff. Needs `FLISK_INFERENCE_KEY`, `curl` and `jq`. Post the suggestion for review; do not merge it unread.
-- The landing page's **See it work** section shows five real runs (write, a one-shot job, repair, asking the docs, and this CI script), each checked with `flisk config verify`.
+- **See it work** on the console's [Use cases](https://inference.flisk.si/?section=usecases) page shows five real runs (write, a one-shot job, repair, asking the docs, and this CI script), each checked with `flisk config verify`.
 
 ## Speech to text
 

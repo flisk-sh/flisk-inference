@@ -32,7 +32,6 @@ body{margin:0;background:radial-gradient(70rem 32rem at 85% -12%,var(--glow),tra
 .skip-link{position:absolute;left:-9999px;top:0;z-index:100;padding:10px 14px;background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:6px;font:600 13px var(--font)}.skip-link:focus{left:12px;top:12px;outline:2px solid var(--acc);outline-offset:2px}
 h1,h2,h3{margin:0;letter-spacing:-.016em;line-height:1.1}a{color:inherit}code,pre,.mono{font-family:var(--mono);font-size:12.5px}
 button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
 .btn{white-space:nowrap;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:999px;padding:9px 18px;font:600 12.5px var(--mono);letter-spacing:.02em;text-decoration:none;background:transparent;transition:background .15s,transform .15s}
 .btn:hover{background:var(--panel2)}.btn.primary{background:var(--acc);border-color:var(--acc);color:var(--accink)}.btn.primary:hover{filter:brightness(1.08);background:var(--acc)}.btn.sm{padding:6px 12px;font-size:11.5px}.btn.danger{color:var(--red)}
 .pill{display:inline-flex;align-items:center;gap:8px;font:600 11.5px var(--mono);padding:5px 11px;border:1px solid var(--line2);border-radius:999px;color:var(--mut)}
@@ -43,17 +42,13 @@ button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:2px soli
 .code{position:relative;background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:hidden}.code pre{margin:0;padding:16px 16px 16px;overflow:auto;line-height:1.65}
 .code .copy{position:absolute;top:8px;right:8px}.code .bar{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line)}.code .bar i{width:9px;height:9px;border-radius:50%;background:var(--line2)}
 .kw{color:var(--acctext)}.st{color:#f0abfc}.cm{color:var(--faint)}
-.site-nav{display:flex;align-items:center;justify-content:space-between;padding:18px 0}.brand{display:flex;align-items:center;gap:10px;white-space:nowrap;font-weight:700;font-size:18px;letter-spacing:-.02em;text-decoration:none}
-.nav-r{display:flex;align-items:center;gap:8px}
-.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center;padding:56px 0 48px}
-.proof{display:flex;gap:6px 18px;flex-wrap:wrap;list-style:none;padding:0;margin:22px 0 0;color:var(--faint);font:500 12.5px var(--mono)}.proof li::before{content:"\2713";color:var(--acc);margin-right:7px}
+.brand{display:flex;align-items:center;gap:10px;white-space:nowrap;font-weight:700;font-size:18px;letter-spacing:-.02em;text-decoration:none}
 .demo{padding:20px}.demo-label{font:600 11px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin-bottom:8px}.demo-q{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:18px;font-size:15px;line-height:1.5}.demo .code{margin-bottom:12px}.demo-note{font-size:12.5px;color:var(--mut)}
-.hero>*{min-width:0}.code{min-width:0;max-width:100%}.hero h1{font-size:clamp(30px,4.3vw,48px);margin:18px 0 16px}.hero p.lead{color:var(--mut);font-size:18px;max-width:30em;margin:0 0 26px}.cta{display:flex;gap:10px;flex-wrap:wrap}
-section.block{padding:44px 0;border-top:1px solid var(--line)}section.block h2{font-size:28px;margin-bottom:8px}.sub{color:var(--mut);max-width:42em;margin:0 0 24px}
+.code{min-width:0;max-width:100%}.cta{display:flex;gap:10px;flex-wrap:wrap}
+.sub{color:var(--mut);max-width:42em;margin:0 0 24px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.grid .card{padding:18px}.grid h3{font-size:15.5px;margin:10px 0 6px}.grid p{margin:0;color:var(--mut);font-size:14px}
 table{width:100%;border-collapse:collapse;font-size:14px}th{font:500 11px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--faint);text-align:left;white-space:nowrap}th,td{padding:11px 10px;border-bottom:1px solid var(--line)}th{border-bottom-color:var(--line2)}td.num{font-variant-numeric:tabular-nums;text-align:right}th.num{text-align:right}
 tr.hl td{background:var(--tint)}.bar-cell{display:flex;align-items:center;gap:10px}.meter{flex:1;height:6px;border-radius:99px;background:var(--panel2);overflow:hidden;min-width:60px}.meter b{display:block;height:100%;background:var(--acc)}
-footer{padding:30px 0 56px;color:var(--faint);font-size:13px;border-top:1px solid var(--line)}
 .app{display:grid;grid-template-columns:236px 1fr;min-height:100vh}
 aside{background:var(--bg2);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
 aside .brand{padding:6px 10px 16px}.nav a{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;text-decoration:none;color:var(--mut);font-weight:600;font-size:14px}.nav a:hover{background:var(--panel2);color:var(--ink)}.nav a.on{background:var(--tint);color:var(--acctext)}
@@ -84,9 +79,7 @@ main header h1{font-size:22px}.content{padding:24px 28px 60px;max-width:1000px}
 .lang-menu a:hover{background:var(--panel2);color:var(--ink)}
 .lang-menu a[aria-current=true]{color:var(--acctext);font-weight:600}
 .lang-menu a[aria-current=true]::after{content:"\2713"}
-@media(max-width:860px){.hero{grid-template-columns:1fr;padding-top:32px}.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:10px}aside .brand{padding:4px 8px}.nav{display:flex;gap:4px;flex-wrap:wrap}aside .foot{flex-direction:row;margin:0 0 0 auto;align-items:center;padding:0}main header{position:static}.content,main header{padding-left:16px;padding-right:16px}.stats{grid-template-columns:1fr}}
-/* The in-page anchors (Demos, Use cases, Results) go before the header runs out of room: at 720px the bar holds the brand, the pill, the theme button and Sign in. */
-@media(max-width:760px){.site-nav .nav-r a.btn:not(.primary){display:none}}
+@media(max-width:860px){.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:10px}aside .brand{padding:4px 8px}.nav{display:flex;gap:4px;flex-wrap:wrap}aside .foot{flex-direction:row;margin:0 0 0 auto;align-items:center;padding:0}main header{position:static}.content,main header{padding-left:16px;padding-right:16px}.stats{grid-template-columns:1fr}}
 @media(max-width:520px){.brand{font-size:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* ---------- design: square shapes, hairline rules, editorial type ---------- */
@@ -111,32 +104,13 @@ h3{letter-spacing:-.016em}
 .tabs button{border:0;border-right:1px solid var(--line2);padding:8px 14px;font-size:11px;text-transform:uppercase;letter-spacing:.06em}.tabs button:last-child{border-right:0}
 .tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--line2)}
 .tabs+.code,.tabs+[role=tabpanel]>.code:first-child,.tabs+[role=tabpanel]>.demo{border-top:0}[role=tabpanel]:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-/* landing: a ruled frame like a printed page */
-.wrap{max-width:1120px;padding:0 36px;border-left:1px solid var(--line2);border-right:1px solid var(--line2);min-height:100vh}
-.site-nav{margin:0 -36px;padding:14px 36px;border-bottom:1px solid var(--line2)}
-.site-nav .btn.sm:not(.primary){border-color:transparent}.site-nav .btn.sm:not(.primary):hover{border-color:var(--line2)}
 .brand{font-family:var(--display);font-weight:450;letter-spacing:-.016em;font-size:21px}
-.hero{grid-template-columns:1.3fr .7fr;gap:0;padding:0;margin:0 -36px;align-items:stretch;border-bottom:1px solid var(--line2)}
-.hero>div:first-child{padding:72px 40px 64px 36px;border-right:1px solid var(--line2);display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
-.hero h1{font-size:clamp(36px,4vw,52px);line-height:1;margin:22px 0 22px}
-.hero p.lead{font-size:18px;color:var(--mut)}
-.flow{display:flex;align-items:stretch;gap:6px;margin:0 0 22px;width:100%;max-width:520px}
-.flow>div{flex:1;min-width:0;border:1px solid var(--line2);background:var(--card,transparent);padding:10px 8px;text-align:center;font-weight:600;font-size:14px;line-height:1.25}
-.flow>div small{display:block;font-weight:400;font-size:11px;color:var(--mut);margin-top:3px}
-.flow>i{align-self:center;font-style:normal;font-size:20px;color:var(--mut)}
-.links{display:flex;flex-wrap:wrap;gap:6px 18px;margin:18px 0 0;font-size:14px}.links a{color:inherit;text-decoration:underline;text-underline-offset:3px}
-.proof li::before{content:"";display:inline-block;width:7px;height:7px;background:var(--acc);margin-right:9px;vertical-align:1px}
 .demo{border:0;padding:0 36px 32px;background:transparent;display:flex;flex-direction:column;justify-content:flex-start}
 .demo::before{content:"";display:block;flex:1 1 64px;min-height:64px;max-height:240px;margin:0 -36px 26px;border-bottom:1px solid var(--line2);background:repeating-linear-gradient(-45deg,var(--acc) 0 2px,transparent 2px 11px)}
 .demo-q{border-color:var(--line2);background:var(--panel)}
-section.block{margin:0 -36px;padding:60px 36px;border-top:0;border-bottom:1px solid var(--line2)}
-section.block h2{font-size:clamp(30px,3.6vw,44px);margin-bottom:10px}
-section.block h2::before{counter-increment:sec;content:counter(sec,decimal-leading-zero) " /";display:block;font:500 11px var(--mono);letter-spacing:.12em;color:var(--faint);margin-bottom:14px}
 .grid{gap:1px;background:var(--line2);border:1px solid var(--line2);grid-template-columns:repeat(4,1fr)}
 .grid.two{grid-template-columns:repeat(2,1fr)}
 .grid>.card{border:0;background:var(--panel);padding:22px}
-a.card:hover{background:var(--panel2)}
-footer{margin:0 -36px;padding:22px 36px 40px;border-top:0;font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.08em}
 table th{font-size:10.5px;letter-spacing:.1em}th{border-bottom-color:var(--line2)}
 tr.hl td{background:var(--tint)}
 /* console */
@@ -150,8 +124,8 @@ main header h1{font-size:28px}
 .stat b{font-family:var(--display);font-weight:800;font-size:38px}
 .chart .col i{border-radius:0}
 .meter{background:var(--panel2);border:1px solid var(--line2)}
-@media(max-width:860px){.hero{grid-template-columns:1fr}.wrap{padding:0 16px}.site-nav,.hero,section.block,footer{margin:0 -16px;padding-left:16px;padding-right:16px}
- .hero>div:first-child{padding:44px 16px 36px;border-right:0;border-bottom:1px solid var(--line2)}.demo{padding:0 16px 24px}.demo::before{margin:0 -16px 20px;flex-basis:44px;min-height:44px;max-height:44px}
+@media(max-width:860px){
+ .demo{padding:0 16px 24px}.demo::before{margin:0 -16px 20px;flex-basis:44px;min-height:44px;max-height:44px}
  .grid,.grid.two{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:560px){.grid,.grid.two{grid-template-columns:1fr}.tabs{width:auto}}
 .code pre{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -172,22 +146,11 @@ main header h1{font-size:28px}
 .hljs-comment,.hljs-quote,.hljs-meta{color:var(--hl-com);font-style:italic}
 .hljs-punctuation,.hljs-operator{color:var(--mut)}
 .code .lang{position:absolute;top:13px;right:76px;font:600 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
-/* predicted next action: a rainbow border that spins (one element per page, marked in the markup) */
-@property --next-cta-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
-@keyframes next-cta-spin{to{--next-cta-angle:360deg}}
-.btn.primary.next-cta,.btn.primary.next-cta:hover{border:2px solid transparent;background:linear-gradient(var(--acc),var(--acc)) padding-box,conic-gradient(from var(--next-cta-angle),var(--acc),var(--blue),var(--amber),var(--red),var(--acc)) border-box;animation:next-cta-spin 3s linear infinite}
-@media(prefers-reduced-motion:reduce){.btn.primary.next-cta,.btn.primary.next-cta:hover{animation:none}}
 </style>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
-<div id="root"><div class="wrap"><main id="main">
-<div class="hero"><div><h1>A free AI model for your apps.</h1><p class="lead">Get a free key in one minute and call the model from any app, script or chatbot. It speaks the OpenAI API, so your existing code works. Free tier, limited capacity.</p></div></div>
-<section class="block" id="demos"><h2>See it work</h2><p class="sub">Five real runs: write a file, a one-shot job, fix a rejected file, ask the docs, and suggest fixes in CI.</p></section>
-<section class="block" id="api"><h2>Call it from anywhere</h2><p class="sub">Create a key, then point any OpenAI-compatible client at this address.</p></section>
-<section class="block" id="jobs"><h2>What teams use it for</h2></section>
-<section class="block" id="how"><h2>How good is it, honestly</h2></section>
-</main></div></div>
+<div id="root"><main id="main"><h1>Flisk Inference console</h1></main></div>
 <div id="toast" class="toast" role="status"></div>
 <script>
 "use strict";
@@ -197,27 +160,16 @@ const $=(s,r=document)=>r.querySelector(s);
 const ZH=/^\/zh(\/|$)/.test(location.pathname);
 const HOME=ZH?"/zh/":"/";
 const ZH_T={
- "Demos":"演示","Use cases":"使用场景","Results":"测试结果","Console":"控制台","Sign in":"登录","Sign out":"退出登录","Toggle theme":"切换主题","Copy code":"复制代码","Copy":"复制",
- "Model online":"模型在线","Model offline right now":"模型暂时离线","Model offline":"模型离线","Checking status":"正在检查状态",
- "A free AI model for your apps.":"为你的应用提供免费 AI 模型。",
- "Get a free key in one minute and call the model from any app, script or chatbot. It speaks the OpenAI API, so your existing code works. Free tier, limited capacity.":"一分钟获取免费密钥，即可在任何应用、脚本或聊天机器人中调用该模型。它兼容 OpenAI API，现有代码无需改动。免费版，容量有限。",
- "Your app":"你的应用","any OpenAI SDK":"任意 OpenAI SDK","free model":"免费模型","Answer":"回答","text or JSON":"文本或 JSON",
- "Get a free API key":"获取免费 API 密钥","See it work":"查看效果",
- "No card, sign in with GitHub":"无需信用卡，用 GitHub 登录","Works with any OpenAI SDK":"兼容任何 OpenAI SDK","Also reviews your service.json in pull requests":"还能在 Pull Request 中审查你的 service.json",
- "Try it in chat →":"在聊天中试用 →","API quickstart →":"API 快速入门 →","Source on GitHub →":"GitHub 源码 →",
- "You ask":"你提问","You get":"你得到","You send":"你发送","A real answer from the model.":"模型的真实回答。",
- "Five real runs: write a file, a one-shot job, fix a rejected file, ask the docs, and suggest fixes in CI. Nothing here is edited.":"五次真实运行：编写文件、一次性任务、修复被拒绝的文件、查询文档，以及在 CI 中给出修复建议。内容未经任何修改。",
- "Five real runs: write a file, a one-shot job, fix a rejected file, ask the docs, and suggest fixes in CI.":"五次真实运行：编写文件、一次性任务、修复被拒绝的文件、查询文档，以及在 CI 中给出修复建议。",
- "Call it from anywhere":"随处调用",
- "Create a key, then point any OpenAI-compatible client at this address. Most teams start with GitHub Actions: the first tab is a workflow that reviews every pull request.":"创建密钥后，把任何兼容 OpenAI 的客户端指向这个地址即可。多数团队从 GitHub Actions 开始：第一个标签页是审查每个 Pull Request 的工作流。",
- "Create a key, then point any OpenAI-compatible client at this address.":"创建密钥后，把任何兼容 OpenAI 的客户端指向这个地址即可。",
- "What teams use it for":"团队用它做什么","How each one works, and what you get":"每个场景如何运作，你能得到什么",
+ "Use cases":"使用场景","Console":"控制台","Sign in":"登录","Sign out":"退出登录","Toggle theme":"切换主题","Copy code":"复制代码","Copy":"复制",
+ "Model online":"模型在线","Model offline":"模型离线",
+ "free model":"免费模型",
+ "See it work":"查看效果",
+ "You get":"你得到","You send":"你发送",
  "How good is it, honestly":"实话实说，效果如何",
  "Every answer is graded by Flisk's own rules (the CLI validator plus Flisk's published service.json schema, re-graded 10 Nov 2026), on 62 machine-written requests and 29 written by hand in casual wording (the fair test). On casual wording our models match Claude, which had no Flisk docs, and do not beat it. The hosted free tier runs Qwen2.5-Coder 32B with the same rules, not scored yet.":"每个回答都按 Flisk 自己的规则评分（CLI 校验器加上已发布的 service.json schema，2026 年 11 月 10 日重新评分），测试集包括 62 条机器生成的请求和 29 条手写的口语化请求（更公平的测试）。在口语化请求上，我们的模型与没有 Flisk 文档的 Claude 持平，并未超过它。托管免费版运行的是 Qwen2.5-Coder 32B，使用相同规则，尚未评分。",
  "Model":"模型","Kind":"类型","Machine-written (62)":"机器生成（62）","Natural wording (29)":"自然措辞（29）",
  "Large hosted":"大型托管模型","Small, long prompt":"小模型，长提示词","Tiny, trained on a laptop (not served yet)":"微型模型，在笔记本上训练（尚未上线）",
- "Read the full test and results":"阅读完整测试与结果","Read the test results":"阅读测试结果",
- "Flisk Inference · free tier · ":"Flisk Inference · 免费版 · ","open source (MIT)":"开源（MIT）","Privacy":"隐私","Terms":"条款",
+ "Read the full test and results":"阅读完整测试与结果",
  "Free tier limits":"免费版限额","Shared by everyone today":"今日全体用户共用"," requests":" 次请求","Resets at 00:00 UTC.":"每天 UTC 00:00 重置。"," Sponsors pay for these free calls. ":" 这些免费调用由赞助者出资。","Become a sponsor":"成为赞助者",
  " / minute":" / 分钟","per API key":"每个 API 密钥"," / day":" / 天","no daily cap":"无每日上限","shared across all users":"所有用户共用","your own chat requests, all keys together":"你自己的聊天请求，所有密钥合计"," tokens":" 个令牌","output per request":"每次请求的输出"," keys":" 个密钥","active per account":"每个账号可用","Streaming":"流式输出","SSE (stream: true)":"流式 SSE（stream: true）",
  "Overview":"概览","API keys":"API 密钥","Your model":"你的模型","Usage":"用量","Integrations":"集成","Docs":"文档","Free tier":"免费版",
@@ -462,7 +414,17 @@ function useCasesView(){return h("div",{},
   ["How do we trust the output?","Check every answer with flisk config verify, and roll it out as a suggestion (a CI comment or a draft) that a person approves. Never auto-merge it."],
   ["What does it cost?","Nothing on the free tier, within the limits shown in the console."],
   ["What is it not for?","General coding questions, long documents, or anything that is not Flisk config."]].map(([q,a])=>h("tr",{},h("td",{style:"width:32%;font-weight:600;vertical-align:top"},q),h("td",{style:"color:var(--mut)"},a)))))),
- h("p",{style:"margin-top:16px"},h("a",{class:"btn sm primary",href:"?section=integrations"},"See the integrations"),h("span",{style:"display:inline-block;width:8px"}),h("a",{class:"btn sm",href:"https://github.com/flisk-sh/flisk-model#results"},"Read the test results")))}
+ h("p",{style:"margin-top:16px"},h("a",{class:"btn sm primary",href:"?section=integrations"},"See the integrations")),
+ resultsView())}
+
+/* ---------- test results ---------- */
+const RESULTS=[["Claude Haiku 5.5","Large hosted",57,17],["Claude Sonnet 5.5","Large hosted",57,17],["flisk-wolf, prompted 7B","Small, long prompt",54,17],["flisk-wolf, trained 1.5B","Tiny, trained on a laptop (not served yet)",60,17]];
+function resultsView(){return h("div",{},
+ h("h3",{style:"margin:30px 0 10px;font-size:18px"},"How good is it, honestly"),
+ h("p",{class:"sub"},"Every answer is graded by Flisk's own rules (the CLI validator plus Flisk's published service.json schema, re-graded 10 Nov 2026), on 62 machine-written requests and 29 written by hand in casual wording (the fair test). On casual wording our models match Claude, which had no Flisk docs, and do not beat it. The hosted free tier runs Qwen2.5-Coder 32B with the same rules, not scored yet."),
+ h("div",{class:"card",style:"padding:6px 10px;overflow:auto"},h("table",{},h("thead",{},h("tr",{},h("th",{},"Model"),h("th",{},"Kind"),h("th",{class:"num"},"Machine-written (62)"),h("th",{class:"num"},"Natural wording (29)"))),
+  h("tbody",{},...RESULTS.map(([n,k,p,mine])=>h("tr",{class:n.includes("trained")?"hl":""},h("td",{},n),h("td",{style:"color:var(--mut)"},k),h("td",{class:"num"},p+" / 62"),h("td",{class:"num"},mine+" / 29")))))),
+ h("p",{style:"margin-top:14px"},h("a",{class:"btn sm",href:"https://github.com/flisk-sh/flisk-model#results"},"Read the full test and results")))}
 
 /* ---------- limits ---------- */
 function limitsCard(today){const L=cfg.limits||{};const used=today?today.used:0,lim=today&&today.limit;const pct=lim?Math.min(100,used/lim*100):0;
@@ -472,44 +434,6 @@ function limitsCard(today){const L=cfg.limits||{};const used=today?today.used:0,
    h("div",{class:"meter",style:"height:8px"},h("b",{style:`width:${pct}%;background:${pct>=90?"var(--red)":pct>=60?"var(--amber)":"var(--acc)"}`})),
    h("small",{style:"color:var(--faint)"},"Resets at 00:00 UTC.",cfg.sponsorUrl?" Sponsors pay for these free calls. ":"",cfg.sponsorUrl?h("a",{href:cfg.sponsorUrl,target:"_blank",rel:"noopener"},"Become a sponsor"):null)):null,
   h("table",{},h("tbody",{},...[[fmt(L.perMinute||30)+T(" / minute"),"per API key"],[lim?fmt(lim)+T(" / day"):"no daily cap","shared across all users"],...(L.perPerson?[[fmt(L.perPerson)+T(" / day"),"your own chat requests, all keys together"]]:[]),[fmt(L.maxOutputTokens||1024)+T(" tokens"),"output per request"],[fmt(L.maxKeys||10)+T(" keys"),"active per account"],["Streaming","SSE (stream: true)"]].map(([a,b])=>h("tr",{},h("td",{class:"mono",style:"white-space:nowrap"},a),h("td",{style:"color:var(--mut)"},b))))))}
-
-/* ---------- landing ---------- */
-const RESULTS=[["Claude Haiku 5.5","Large hosted",57,17],["Claude Sonnet 5.5","Large hosted",57,17],["flisk-wolf, prompted 7B","Small, long prompt",54,17],["flisk-wolf, trained 1.5B","Tiny, trained on a laptop (not served yet)",60,17]];
-function landing(){
- const ok=status&&status.ok;
- return h("div",{class:"wrap"},
-  h("nav",{class:"site-nav"},h("a",{class:"brand",href:HOME,html:"<span>Flisk Inference</span>"}),h("div",{class:"nav-r"},
-   h("a",{class:"btn sm",href:"#demos"},"Demos"),
-   h("a",{class:"btn sm",href:"#jobs"},"Use cases"),
-   h("a",{class:"btn sm",href:"#how"},"Results"),
-   langPick(),
-   h("button",{class:"theme","aria-label":"Toggle theme",onclick:toggleTheme,html:SVG.moon}),
-   h("a",{class:"btn sm primary",href:"?section=keys"},me?"Console":"Sign in"))),
-  h("main",{id:"main"},
-   h("div",{class:"hero"},
-   h("div",{},h("span",{class:"pill"},h("i",{class:"dot "+(status?(ok?"ok":"bad"):"")}),status?(ok?"Model online":"Model offline right now"):"Checking status"),
-    h("h1",{},"A free AI model for your apps."),
-    h("p",{class:"lead"},"Get a free key in one minute and call the model from any app, script or chatbot. It speaks the OpenAI API, so your existing code works. Free tier, limited capacity."),
-    h("div",{class:"flow"},h("div",{},"Your app",h("small",{},"any OpenAI SDK")),h("i",{},"→"),h("div",{},"Flisk Inference",h("small",{},"free model")),h("i",{},"→"),h("div",{},"Answer",h("small",{},"text or JSON"))),
-    h("div",{class:"cta"},h("a",{class:"btn primary next-cta","data-next-cta":"",href:"?section=keys"},"Get a free API key"),h("a",{class:"btn",href:"#demos"},"See it work")),
-    h("ul",{class:"proof"},h("li",{},"No card, sign in with GitHub"),h("li",{},"Works with any OpenAI SDK"),h("li",{},"Also reviews your service.json in pull requests")),
-    h("div",{class:"links"},h("a",{href:"https://chat.flisk.si"},"Try it in chat →"),h("a",{href:"#api"},"API quickstart →"),h("a",{href:"https://github.com/flisk-sh/flisk-inference"},"Source on GitHub →"))),
-   h("div",{class:"demo card"},
-    h("div",{class:"demo-label"},"You ask"),
-    h("div",{class:"demo-q"},"Write a Flisk service.json for a worker called emailer in the shop stack."),
-    h("div",{class:"demo-label"},"You get"),
-    codeBlock('{\n  "schemaVersion": 1,\n  "appName": "emailer",\n  "appType": "worker",\n  "stack": "shop"\n}',false,"json"),
-    h("div",{class:"demo-note"},"A real answer from the model."))),
-  h("section",{class:"block",id:"demos"},h("h2",{},"See it work"),h("p",{class:"sub"},"Five real runs: write a file, a one-shot job, fix a rejected file, ask the docs, and suggest fixes in CI. Nothing here is edited."),demos()),
-  h("section",{class:"block",id:"api"},h("h2",{},"Call it from anywhere"),h("p",{class:"sub"},"Create a key, then point any OpenAI-compatible client at this address. Most teams start with GitHub Actions: the first tab is a workflow that reviews every pull request."),integrations()),
-  h("section",{class:"block",id:"jobs"},h("h2",{},"What teams use it for"),h("p",{class:"sub"},h("a",{href:"?section=usecases"},"How each one works, and what you get")),
-   h("div",{class:"grid"},...USECASES.map(([t,who,problem])=>h("a",{class:"card",href:"?section=usecases",style:"text-decoration:none"},h("span",{class:"tag ok"},who),h("h3",{},t),h("p",{},problem))))),
-  h("section",{class:"block",id:"how"},h("h2",{},"How good is it, honestly"),
-   h("p",{class:"sub"},"Every answer is graded by Flisk's own rules (the CLI validator plus Flisk's published service.json schema, re-graded 10 Nov 2026), on 62 machine-written requests and 29 written by hand in casual wording (the fair test). On casual wording our models match Claude, which had no Flisk docs, and do not beat it. The hosted free tier runs Qwen2.5-Coder 32B with the same rules, not scored yet."),
-   h("div",{class:"card",style:"padding:6px 10px;overflow:auto"},h("table",{},h("thead",{},h("tr",{},h("th",{},"Model"),h("th",{},"Kind"),h("th",{class:"num"},"Machine-written (62)"),h("th",{class:"num"},"Natural wording (29)"))),
-    h("tbody",{},...RESULTS.map(([n,k,p,mine])=>h("tr",{class:n.includes("trained")?"hl":""},h("td",{},n),h("td",{style:"color:var(--mut)"},k),h("td",{class:"num"},p+" / 62"),h("td",{class:"num"},mine+" / 29")))))),
-   h("p",{style:"margin-top:14px"},h("a",{class:"btn sm",href:"https://github.com/flisk-sh/flisk-model#results"},"Read the full test and results")))),
-  h("footer",{},"Flisk Inference · free tier · ",h("a",{href:"https://github.com/flisk-sh/flisk-inference"},"open source (MIT)")," · ",h("a",{href:"https://flisk.si/privacy/"},"Privacy")," · ",h("a",{href:"https://flisk.si/terms/"},"Terms")))}
 
 /* ---------- console ---------- */
 const NAV=[["overview","Overview","home"],["usecases","Use cases","bulb"],["keys","API keys","key"],["model","Your model","plug"],["usage","Usage","chart"],["integrations","Integrations","plug"],["docs","Docs","book"]];
@@ -572,7 +496,6 @@ async function modelView(){return h("div",{},h("p",{class:"sub"},"Run your calls
 const VIEWS={model:["Your model",modelView],overview:["Overview",overview],usecases:["Use cases",async()=>useCasesView()],integrations:["Integrations",async()=>integrationsView()],keys:["API keys",keysView],usage:["Usage",usageView],docs:["Docs",async()=>docsView()]};
 async function route(){
  const q=new URLSearchParams(location.search).get("section");const root=$("#root");root.textContent="";
- if(!q){root.append(landing());return}
  const section=VIEWS[q]?q:"overview";
  if(!me&&!["docs","usecases","integrations"].includes(section)){root.append(shell(section,"Sign in",loginView()));return}
  const [title,view]=VIEWS[section];root.append(shell(section,title,h("div",{class:"empty"},"Loading…")));

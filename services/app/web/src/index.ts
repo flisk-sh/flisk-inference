@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileStore } from "./file-store";
+import { withSecurityHeaders } from "./security-headers";
 import { createPortal, type GithubUser } from "./portal";
 
 const production = process.env.NODE_ENV === "production";
@@ -31,6 +32,7 @@ const portal = createPortal({
   upstreamUrl: (process.env.UPSTREAM_URL ?? "http://127.0.0.1:11434").replace(/\/$/, ""),
   store: fileStore(process.env.DATA_DIR ?? join(import.meta.dir, "..", "data")),
   indexHtml: () => readFileSync(join(import.meta.dir, "..", "public", "index.html"), "utf-8"),
+  homeHtml: () => readFileSync(join(import.meta.dir, "..", "public", "home.html"), "utf-8"),
   asset: (path) => new Response(Bun.file(join(import.meta.dir, "..", "public", path))),
   allowedModels: (process.env.ALLOWED_MODELS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
   login: process.env.LOGIN_PUBLIC_KEY ? { publicKey: process.env.LOGIN_PUBLIC_KEY, origin: process.env.LOGIN_ORIGIN } : undefined,
@@ -40,5 +42,13 @@ const portal = createPortal({
   bootstrapKey: process.env.BOOTSTRAP_API_KEY || undefined,
 });
 
-Bun.serve({ port, hostname: process.env.HOST ?? (production ? "0.0.0.0" : "127.0.0.1"), fetch: portal.fetch });
+Bun.serve({ port, hostname: process.env.HOST ?? (production ? "0.0.0.0" : "127.0.0.1"), fetch: async (req) => {
+  // The files Cloudflare serves without the Worker on the hosted site (run_worker_first in wrangler.toml).
+  const path = new URL(req.url).pathname;
+  if (/^\/(home|vendor)(\/[\w-][\w.-]*)+$/.test(path)) {
+    const file = Bun.file(join(import.meta.dir, "..", "public", path));
+    if (await file.exists()) return withSecurityHeaders(new Response(file, { headers: { "cache-control": "public, max-age=300" } }));
+  }
+  return portal.fetch(req);
+} });
 console.log(`Portal on ${publicUrl} (sign-in: ${process.env.LOGIN_PUBLIC_KEY ? "login.flisk.si" : clientId && clientSecret ? "own GitHub app" : "none"}, dev login: ${wantDev})`);

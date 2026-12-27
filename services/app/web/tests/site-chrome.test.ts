@@ -1,6 +1,6 @@
 // The shared Flisk header (flisk-sh/gel ADR 0030): on the pages a person opens, not on the ones other sites put in a frame.
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loginRunnerHtml } from "../src/ai-login-runner";
@@ -16,6 +16,13 @@ test("the framed pages load neither the bar nor the footer", () => {
     expect(html).not.toContain("flisk.si/assets/bar.js");
     expect(html).not.toContain("flisk.si/assets/footer.js");
   }
+});
+
+test("the home page loads the bar and the shared footer once each, and has no footer of its own", () => {
+  const html = readFileSync(join(import.meta.dir, "..", "public", "home.html"), "utf-8");
+  expect(count(html, "https://flisk.si/assets/bar.js")).toBe(1);
+  expect(count(html, "https://flisk.si/assets/footer.js")).toBe(1);
+  expect(html).not.toContain("<footer");
 });
 
 test("a page a person sees loads the bar and the footer once each", async () => {
