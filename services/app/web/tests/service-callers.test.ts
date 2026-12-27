@@ -28,7 +28,8 @@ function site({ allowedLogins = [] as string[], keys = { [`FS1_PUB_PLATFORM_${KI
   });
   const DB: D1 = { prepare: (q) => stmt(q), batch: async (list) => { for (const s of list) await s.run(); } };
   const env = { DB, PUBLIC_URL: ORIGIN, ...keys };
-  const portal = createPortal({ publicUrl: ORIGIN, indexHtml: () => "", store: d1Store(DB, () => "s".repeat(40)), upstream: async () => new Response("{}"), allowedLogins, service: (req) => servicePerson(req, env) });
+  const portal = createPortal({ publicUrl: ORIGIN, indexHtml: () => "", store: d1Store(DB, () => "s".repeat(40)), allowedLogins, service: (req) => servicePerson(req, env), serviceModel: "chat", allowedModels: ["chat", "large"], personLimit: { perDay: 2, ours: [], refuse: true }, ownProviders: { publicModel: "chat", preludes: {} },
+    upstream: async () => Response.json({ choices: [{ message: { content: "Kites fly [1]." } }], usage: { prompt_tokens: 5, completion_tokens: 3 } }) });
   const sign = (action: string, over: object = {}) => signServiceJwt({ iss: "platform", kid: KID, aud: ORIGIN, login: "octo", githubId: 7, action, why: "person", ...over }, PRIVATE, Date.now() / 1000);
   const send = async (method: string, path: string, token: string, body?: object, headers = {}) => {
     const spies = (["log", "warn"] as const).map((l) => spyOn(console, l).mockImplementation(() => {}));
@@ -106,6 +107,29 @@ describe("Flisk Platform calls inference for a person", () => {
     expect((await go("usage_read", "GET", "/api/usage", undefined, as)).status).toBe(401);
     expect((await go("key_revoke", "DELETE", `/api/keys/${made.body.id}`, undefined, { ...as, githubId: 8, why: "cleanup" })).status).toBe(404);
     expect((await go("key_revoke", "DELETE", `/api/keys/${made.body.id}`, undefined, { ...as, why: "cleanup" })).status).toBe(200);
+  });
+
+  it("answers for Search on the person's own free requests, and gives it nothing else (ADR 0172)", async () => {
+    const { go, sql } = site({ keys: { [`FS1_PUB_SEARCH_${KID}`]: PUBLIC } });
+    const ask = (over = {}, body: object = {}) => go("answer", "POST", "/v1/chat/completions", { model: "chat", messages: [{ role: "user", content: "kites?" }], ...body }, { iss: "search", ...over });
+    // A saved provider costs the person money, so it is not used: this one could not even be opened.
+    sql.run("INSERT INTO provider_keys (user_id, provider, model, sealed, last4, updated) VALUES ('7', 'openai', 'm', 'x', '1234', '')");
+    const got = await ask();
+    expect([got.status, got.body.choices[0].message.content]).toEqual([200, "Kites fly [1]."]);
+    expect((await ask({}, { model: "large" })).status).toBe(400);
+    expect((await ask()).status).toBe(200);
+    const over = await ask();
+    expect([over.status, over.body.error.code]).toEqual([429, "person_limit_reached"]);
+    expect(over.body.error.message).not.toContain("your own AI account");
+    expect((await ask({ githubId: 8 })).status).toBe(200);
+    // The use of all people together is in one row, so nothing here names a person but the count that they can download and delete.
+    expect(sql.query("SELECT key_id, requests FROM key_days").all()).toEqual([{ key_id: "service-search", requests: 3 }]);
+    expect(sql.query("SELECT user_id, requests FROM person_days ORDER BY user_id").all()).toEqual([{ user_id: "7", requests: 2 }, { user_id: "8", requests: 1 }]);
+    expect(people(sql)).toBe(0);
+    for (const [action, method, path] of [["key_list", "GET", "/api/keys"], ["key_create", "POST", "/api/keys"], ["usage_read", "GET", "/api/usage"], ["answer", "POST", "/v1/messages"]])
+      expect((await go(action, method, path, method === "POST" ? {} : undefined, { iss: "search" })).status).toBe(401);
+    expect((await ask({ iss: "platform" })).status).toBe(401);
+    expect((await ask({ githubId: undefined })).status).toBe(401);
   });
 
   it("lets flisk-sh/secrets test the platform's key", async () => {

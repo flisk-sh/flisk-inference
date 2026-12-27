@@ -93,6 +93,16 @@ describe("DELETE /person-data", () => {
     expect(kept(sql, "7")).toEqual(TABLES.map(() => 1));
   });
 
+  it("somebody whose answers were only asked for by Search reads and deletes that count too", async () => {
+    const { sql, env } = newEnv();
+    sql.run("INSERT INTO person_days (day, user_id, requests) VALUES ('2026-12-27', '7', 2)");
+    const { data } = (await (await quiet(() => ask(env, "GET"))).json()) as { data: { free_chat_requests_by_day: unknown[] } };
+    expect(data.free_chat_requests_by_day).toEqual([{ day: "2026-12-27", requests: 2 }]);
+    const { stays } = (await (await quiet(() => ask(env, "DELETE"))).json()) as { stays: { what: string }[] };
+    expect(stays.map((s) => s.what)).toEqual(["Copies in our provider's backups"]);
+    expect(count(sql, "person_days", "user_id", "7")).toBe(0);
+  });
+
   it("ends the person's keys, drops their AI key, and touches only inference's rows of theirs", async () => {
     const { sql, env } = newEnv();
     seed(sql, "7", "octo");
