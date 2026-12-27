@@ -51,6 +51,7 @@ describe("guest AI", () => {
     for (const ip of ["a", "b"]) expect((await guest.handle(ask(hi, { "cf-connecting-ip": ip }))).status).toBe(200);
     const r = await guest.handle(ask(hi, { "cf-connecting-ip": "c" }));
     expect(r.status).toBe(429);
+    expect(Number(r.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(await why(r)).toContain("everybody");
     expect(seen.primary).toHaveLength(2);
   });

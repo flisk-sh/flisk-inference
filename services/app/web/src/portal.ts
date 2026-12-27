@@ -2,6 +2,7 @@
 // createPortal() returns a fetch handler over standard Request/Response, so tests drive it without a socket.
 // Storage, the model call and the page are passed in, so the same code runs under Bun (files + Ollama, src/index.ts)
 // and on Cloudflare (D1 + Workers AI, src/worker.ts).
+import { IN_A_MINUTE, untilMidnight } from "./retry-after";
 import { GUEST_PATH } from "./guest";
 import { GUEST_SPEECH_PATH } from "./guest-speech";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -182,7 +183,7 @@ export function createPortal(opts: PortalOptions) {
   let personCache: { at: number; body: unknown } | undefined;
 
   // The mark of a busy backup (backup.ts) stays on the answer, so that the traces can tell it from a fault.
-  const answerHeaders = (up: Response) => ({ "content-type": up.headers.get("content-type") ?? "application/json", ...(up.headers.has(BUSY_HEADER) ? { [BUSY_HEADER]: "1" } : {}) });
+  const answerHeaders = (up: Response) => ({ "content-type": up.headers.get("content-type") ?? "application/json", ...(up.headers.has(BUSY_HEADER) ? { [BUSY_HEADER]: "1" } : {}), ...(up.status === 429 ? { "retry-after": up.headers.get("retry-after") ?? IN_A_MINUTE["retry-after"] } : {}) });
   const json = (code: number, body: unknown, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body), { status: code, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
   const redirect = (to: string, headers: Record<string, string> = {}) => new Response(null, { status: 302, headers: { location: to, ...headers } });
@@ -247,16 +248,16 @@ export function createPortal(opts: PortalOptions) {
   async function fallbackChat(keyId: string, parsed: Record<string, unknown>, fb: NonNullable<PortalOptions["fallback"]>): Promise<Response> {
     const now = Date.now();
     const recent = (fallbackRate.get(keyId) ?? []).filter((t) => now - t < 60_000);
-    if (recent.length >= ratePerMinute) return json(429, { error: { message: `rate limit: ${ratePerMinute} requests per minute` } });
+    if (recent.length >= ratePerMinute) return json(429, { error: { message: `rate limit: ${ratePerMinute} requests per minute` } }, IN_A_MINUTE);
     fallbackRate.set(keyId, [...recent, now]);
     const day = new Date(now).toISOString().slice(0, 10);
     const used = await opts.store.fallbackToday(keyId, day);
-    if (used.requests >= fb.dailyLimit) return json(429, { error: { message: `this key's daily limit of ${fb.dailyLimit} ${fb.publicModel} requests is used up; it resets at 00:00 UTC` } });
+    if (used.requests >= fb.dailyLimit) return json(429, { error: { message: `this key's daily limit of ${fb.dailyLimit} ${fb.publicModel} requests is used up; it resets at 00:00 UTC` } }, untilMidnight(now));
     // Refuse before the call when this one could cross the budget: about 4 characters a token in, the output cap out.
     const body = JSON.stringify(parsed);
     const outCap = Math.min(Number(parsed.max_tokens) || fb.maxOutputTokens, fb.maxOutputTokens);
     const worst = Math.ceil(body.length / 4) * fb.perInputToken + outCap * fb.perOutputToken;
-    if (used.neurons + worst > fb.dailyNeurons) return json(429, { error: { message: `the ${fb.publicModel} daily budget is used up; it resets at 00:00 UTC` } });
+    if (used.neurons + worst > fb.dailyNeurons) return json(429, { error: { message: `the ${fb.publicModel} daily budget is used up; it resets at 00:00 UTC` } }, untilMidnight(now));
     const up = await fb.upstream("/v1/chat/completions", { method: "POST", headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(120_000) });
     // A failed call is not counted, as for the other models.
     if (!up.ok) return new Response(await up.text(), { status: up.status, headers: answerHeaders(up) });
@@ -529,13 +530,13 @@ export function createPortal(opts: PortalOptions) {
         const parsed = await readJson(req, opts.agent.maxBody);
         // A rough count (about 4 characters a token, a picture about 1,500): enough for a client that wants one before it sends.
         if (path === "/v1/messages/count_tokens") return json(200, { input_tokens: Math.ceil(JSON.stringify(parsed).replace(/"data":"[^"]{200,}"/g, '"data":"x"').length / 4) + 1500 * (JSON.stringify(parsed).match(/"type":"image"/g)?.length ?? 0) });
-        const day = new Date().toISOString().slice(0, 10);
         const nowMs = Date.now();
+        const day = new Date(nowMs).toISOString().slice(0, 10);
         const recentMs = (rate.get(key.id) ?? []).filter((t) => nowMs - t < 60_000);
-        if (recentMs.length >= ratePerMinute * 4) return anthropicError(429, `rate limit: ${ratePerMinute * 4} requests per minute`, "rate_limit_error");
+        if (recentMs.length >= ratePerMinute * 4) return anthropicError(429, `rate limit: ${ratePerMinute * 4} requests per minute`, "rate_limit_error", IN_A_MINUTE);
         rate.set(key.id, [...recentMs, nowMs]);
         // Counted per key (own: true keeps these calls out of the shared totals chat and the free API run on).
-        if ((key.daily?.[day]?.requests ?? 0) >= opts.agent.dailyLimit) return anthropicError(429, `this key's daily limit of ${opts.agent.dailyLimit} agent requests is used up; it resets at 00:00 UTC`, "rate_limit_error");
+        if ((key.daily?.[day]?.requests ?? 0) >= opts.agent.dailyLimit) return anthropicError(429, `this key's daily limit of ${opts.agent.dailyLimit} agent requests is used up; it resets at 00:00 UTC`, "rate_limit_error", untilMidnight(nowMs));
         const r = await opts.agent.run(parsed, AbortSignal.timeout(120_000));
         if (!r.ok) return anthropicError(r.status, r.message, "api_error");
         await opts.store.recordUse(key.id, day, { input: r.usage.prompt_tokens, output: r.usage.completion_tokens, neurons: 0, own: true });
@@ -551,12 +552,12 @@ export function createPortal(opts: PortalOptions) {
           const nowMs = Date.now();
           const vkey = `vision:${key.id}`; // its own per-minute count, apart from the chat one
           const recentV = (rate.get(vkey) ?? []).filter((t) => nowMs - t < 60_000);
-          if (recentV.length >= ratePerMinute) return json(429, { error: { message: `rate limit: ${ratePerMinute} requests per minute`, type: "rate_limit_error" } });
+          if (recentV.length >= ratePerMinute) return json(429, { error: { message: `rate limit: ${ratePerMinute} requests per minute`, type: "rate_limit_error" } }, IN_A_MINUTE);
           rate.set(vkey, [...recentV, nowMs]);
-          const day = new Date().toISOString().slice(0, 10);
+          const day = new Date(nowMs).toISOString().slice(0, 10);
           const used = await v.counter.count(key.id, day);
-          if (used.key >= v.dailyLimit) return json(429, { error: { message: `this key's daily limit of ${v.dailyLimit} image requests is used up; it resets at 00:00 UTC`, type: "rate_limit_error" } });
-          if (used.total >= v.totalLimit) return json(429, { error: { message: `the daily limit of ${v.totalLimit} image requests for all keys is used up; it resets at 00:00 UTC`, type: "rate_limit_error" } });
+          if (used.key >= v.dailyLimit) return json(429, { error: { message: `this key's daily limit of ${v.dailyLimit} image requests is used up; it resets at 00:00 UTC`, type: "rate_limit_error" } }, untilMidnight(nowMs));
+          if (used.total >= v.totalLimit) return json(429, { error: { message: `the daily limit of ${v.totalLimit} image requests for all keys is used up; it resets at 00:00 UTC`, type: "rate_limit_error" } }, untilMidnight(nowMs));
           await v.counter.record(key.id, day);
           const answer = await answerImage(v.ai, v.models, check.request);
           if (!answer) return json(503, { error: { message: "no image model answered; try again later", type: "api_error" } });
@@ -574,9 +575,9 @@ export function createPortal(opts: PortalOptions) {
       const now = Date.now();
       const rateId = service ? `${key.id}:${key.userId}` : key.id;
       const recent = (rate.get(rateId) ?? []).filter((t) => now - t < 60_000);
-      if (recent.length >= ratePerMinute) return json(429, { error: { code: "rate_limited", message: `rate limit: ${ratePerMinute} requests per minute` } });
+      if (recent.length >= ratePerMinute) return json(429, { error: { code: "rate_limited", message: `rate limit: ${ratePerMinute} requests per minute` } }, IN_A_MINUTE);
       rate.set(rateId, [...recent, now]);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = new Date(now).toISOString().slice(0, 10);
       // POST /v1/choices: one Workers AI model under its own daily call budget. Its calls count only there (see recordUse).
       if (opts.choices && req.method === "POST" && path === "/v1/choices") {
         const text = await req.text();
@@ -585,7 +586,7 @@ export function createPortal(opts: PortalOptions) {
         try { body = text ? JSON.parse(text) : undefined; } catch { return choiceError(400, "invalid_request", "the body must be JSON"); }
         const parsed = parseChoicesRequest(body);
         if (!parsed.ok) return choiceError(400, "invalid_request", parsed.message);
-        if ((await opts.store.choicesToday(today)) >= opts.choices.dailyLimit) return choiceError(429, "budget_exhausted", `the choices daily limit of ${opts.choices.dailyLimit} calls is used up; it resets at 00:00 UTC`);
+        if ((await opts.store.choicesToday(today)) >= opts.choices.dailyLimit) return choiceError(429, "budget_exhausted", `the choices daily limit of ${opts.choices.dailyLimit} calls is used up; it resets at 00:00 UTC`, untilMidnight(now));
         const out = await answerChoices(opts.choices, parsed.value);
         if (out.used) await opts.store.recordUse(key.id, today, { input: out.used.input, output: out.used.output, neurons: 0, choice: true });
         return out.res;
@@ -608,13 +609,13 @@ export function createPortal(opts: PortalOptions) {
         try { u = (JSON.parse(out) as { usage?: typeof u }).usage; } catch { /* count the request only */ }
         if (res.ok) await opts.store.recordUse(key.id, today, { input: u?.prompt_tokens ?? 0, output: u?.completion_tokens ?? 0, neurons: 0, own: true });
         if (wantsStream && res.ok) { try { return sendStream(wholeAsChunks(JSON.parse(out))); } catch { /* send it as it came */ } }
-        return new Response(out, { status: res.status, headers: { "content-type": "application/json" } });
+        return new Response(out, { status: res.status, headers: answerHeaders(res) });
       }
       const sponsor = opts.sponsorUrl ? `. Sponsors pay for these free calls: ${opts.sponsorUrl}` : "";
       const canSpill = !!opts.overflow && (db.total?.[today] ?? 0) < (opts.dailyLimit ?? 0) + opts.overflow.dailyLimit;
       let spill = false; // this call runs on the overflow upstream, not on the free allowance
       if (opts.dailyLimit && (db.total?.[today] ?? 0) >= opts.dailyLimit) {
-        if (!canSpill) return json(429, { error: { message: `the free tier's shared daily limit of ${opts.dailyLimit} requests is used up; it resets at 00:00 UTC${sponsor}` } });
+        if (!canSpill) return json(429, { error: { message: `the free tier's shared daily limit of ${opts.dailyLimit} requests is used up; it resets at 00:00 UTC${sponsor}` } }, untilMidnight(now));
         spill = true;
       }
 
@@ -636,7 +637,7 @@ export function createPortal(opts: PortalOptions) {
           const outCap = Math.min(Number(parsed.max_tokens) || cap, cap);
           const worst = Math.ceil(body.length / 4) * n.perInputToken + outCap * n.perOutputToken;
           if ((db.neurons?.[today] ?? 0) + worst > n.budget) {
-            if (!canSpill) return json(429, { error: { message: `the free tier's shared daily model budget is used up; it resets at 00:00 UTC${sponsor}` } });
+            if (!canSpill) return json(429, { error: { message: `the free tier's shared daily model budget is used up; it resets at 00:00 UTC${sponsor}` } }, untilMidnight(now));
             spill = true;
           }
         }
@@ -645,7 +646,7 @@ export function createPortal(opts: PortalOptions) {
       const upstreamFn = spill && opts.overflow ? opts.overflow.upstream : upstream;
       // The person's own part of the free requests, last of the checks: a request that the shared limits refuse does not count.
       const counted = opts.personLimit && req.method === "POST" ? await countPerson(key.userId, today, opts.personLimit) : "free";
-      if (counted === "refused") return json(429, { error: { code: "person_limit_reached", type: "rate_limit_error", message: `your ${opts.personLimit?.perDay} free chat requests for today are used up; they are back at 00:00 UTC.${service ? "" : ` To go on now, save the key of your own AI account at ${opts.publicUrl}/?section=model`}` } }, { [PERSON_LIMIT_HEADER]: "person" });
+      if (counted === "refused") return json(429, { error: { code: "person_limit_reached", type: "rate_limit_error", message: `your ${opts.personLimit?.perDay} free chat requests for today are used up; they are back at 00:00 UTC.${service ? "" : ` To go on now, save the key of your own AI account at ${opts.publicUrl}/?section=model`}` } }, { [PERSON_LIMIT_HEADER]: "person", ...untilMidnight(now) });
       const askUpstream = async () => {
         const init = () => ({ method: req.method, headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(120_000) });
         const first = await upstreamFn(path, init());

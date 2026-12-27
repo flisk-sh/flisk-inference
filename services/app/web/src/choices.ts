@@ -1,6 +1,7 @@
 // POST /v1/choices: structured answers about a piece of text. The caller sends a state (the text) and questions, each with
 // instructions and criteria (key -> description). The model picks one criteria key per question with a confidence.
 // The state is DATA, never instructions. Runs on Workers AI; portal.ts owns the daily budget and the counters.
+import { untilMidnight } from "./retry-after";
 import type { ChatMessage } from "./workers-ai";
 
 export const CHOICES_PUBLIC_MODEL = "flisk-choices";
@@ -25,9 +26,9 @@ export interface ChoicesConfig {
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+const json = (status: number, body: unknown, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 /** Every error on this endpoint: {error:{code,message}}. */
-export const choiceError = (status: number, code: string, message: string) => json(status, { error: { code, message } });
+export const choiceError = (status: number, code: string, message: string, headers: Record<string, string> = {}) => json(status, { error: { code, message } }, headers);
 
 /** Checks the body. Returns the request, or the first thing wrong with it. */
 export function parseChoicesRequest(body: unknown): { ok: true; value: ChoicesRequest } | { ok: false; message: string } {
@@ -108,7 +109,7 @@ export async function answerChoices(cfg: ChoicesConfig, req: ChoicesRequest): Pr
     // Cloudflare's free Workers AI allowance (error 4006) is account-wide: say it is used up, as chat does.
     const m = (e as Error)?.message ?? String(e);
     const used = { input: 0, output: 0 };
-    if (/\b4006\b|daily free allocation/i.test(m)) return { res: choiceError(429, "budget_exhausted", "the free tier's model budget is used up for today; it resets at 00:00 UTC"), used };
+    if (/\b4006\b|daily free allocation/i.test(m)) return { res: choiceError(429, "budget_exhausted", "the free tier's model budget is used up for today; it resets at 00:00 UTC", untilMidnight()), used };
     return { res: choiceError(502, "upstream_error", "the model call failed"), used };
   } finally {
     clearTimeout(timer);

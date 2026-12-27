@@ -94,3 +94,13 @@ test("lists, errors and an answer in Anthropic's format fit it", async () => {
   expect(differs(await anthropicError(429, "wait", "rate_limit_error").json(), schemaOf(said[429]), "error")).toEqual([]);
   expect(differs(openAIToAnthropic({ choices: [{ message: { content: "Hi." }, finish_reason: "stop" }], usage: { prompt_tokens: 1, completion_tokens: 1 } }, "flisk-wolf-agent"), schemaOf(said[200]), "message")).toEqual([]);
 });
+
+test("every 429 says how long to wait", async () => {
+  const silent = Object.entries(doc.paths).flatMap(([path, methods]) => Object.entries(methods as Record<string, { responses?: Record<string, { headers?: Record<string, unknown> }> }>)
+    .filter(([, call]) => call.responses?.[429] && !call.responses[429].headers?.["Retry-After"]).map(([method]) => `${method} ${path}`));
+  expect(silent).toEqual([]);
+  // In the code: a 429 made without a wait would be an answer that the description does not fit.
+  for (const file of ["portal", "guest", "guest-speech", "stt", "choices", "images"]) {
+    for (const line of read(`../src/${file}.ts`).split("\n")) if (/(?:json|Error)\(429,/.test(line)) expect(line).toMatch(/IN_A_MINUTE|untilMidnight\(/);
+  }
+});

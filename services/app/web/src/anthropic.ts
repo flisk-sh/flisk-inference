@@ -118,7 +118,7 @@ export function messageAsEvents(msg: Json): Response {
   return new Response(enc.encode(s), { headers: SSE_HEADERS });
 }
 
-export const anthropicError = (status: number, message: string, type = "invalid_request_error") => Response.json({ type: "error", error: { type, message } }, { status });
+export const anthropicError = (status: number, message: string, type = "invalid_request_error", headers: Record<string, string> = {}) => Response.json({ type: "error", error: { type, message } }, { status, headers });
 
 /** The model behind /v1/messages: one model that reads images and calls tools, whatever name the caller sends. Workers AI first; when it
  *  fails (its free daily allowance is used up, error 4006) the same request goes to OpenRouter, which takes the OpenAI body as it is. */
