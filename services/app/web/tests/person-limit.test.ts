@@ -70,9 +70,12 @@ for (const [name, open] of STORES) {
       expect(await store.personDay(TODAY())).toEqual({ "8": 1 });
     });
     it("only counts while refusing is off, and shows both sides in numbers", async () => {
-        const { portal, statuses } = await make(open(), {}, { refuse: false });
+        const store = open();
+        await store.takePerson("99", new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), 2);
+        const { portal, statuses } = await make(store, {}, { refuse: false });
         expect(await statuses("a1", "a2", "a1", "a1", "app")).toEqual([200, 200, 200, 200, 200]);
-        expect(await (await portal.fetch(new Request("http://portal.test/api/person-limit"))).json()).toEqual({ perDay: 2, refuse: false, people: { requests: 4, atLimit: 1 }, ours: { requests: 1 } });
+        expect(await (await portal.fetch(new Request("http://portal.test/api/person-limit"))).json()).toEqual({ perDay: 2, refuse: false, people: { requests: 4, atLimit: 1 }, ours: { requests: 1 },
+          yesterday: { people: { requests: 0, atLimit: 0 }, ours: { requests: 1 } } });
         const cfg = (await (await portal.fetch(new Request("http://portal.test/api/config"))).json()) as { limits: object };
         expect(cfg.limits).not.toHaveProperty("perPerson"); // the console must not promise a limit that is not on
     });

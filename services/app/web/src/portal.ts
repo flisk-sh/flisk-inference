@@ -350,16 +350,21 @@ export function createPortal(opts: PortalOptions) {
       }
       return json(200, { ok: await cache.ok, models: opts.allowedModels ?? [], checkedAt: new Date(cache.at).toISOString() });
     }
-    // How the limit for one person works out today, in numbers only: which side a request of an app was counted on, before `refuse` is on.
+    // How the limit for one person works out today and yesterday, in numbers only: which side a request of an app was counted on, before `refuse` is on.
     if (req.method === "GET" && path === "/api/person-limit" && opts.personLimit) {
       const { perDay, ours, refuse } = opts.personLimit;
       if (!personCache || Date.now() - personCache.at > 15_000) {
-        const people = { requests: 0, atLimit: 0 }, own = { requests: 0 };
-        for (const [id, n] of Object.entries(await opts.store.personDay(new Date().toISOString().slice(0, 10)))) {
-          if (ours.includes(id)) own.requests += n;
-          else { people.requests += n; if (n >= perDay) people.atLimit++; }
-        }
-        personCache = { at: Date.now(), body: { perDay, refuse, people, ours: own } };
+        const sides = async (day: number) => {
+          const people = { requests: 0, atLimit: 0 }, own = { requests: 0 };
+          for (const [id, n] of Object.entries(await opts.store.personDay(new Date(day).toISOString().slice(0, 10)))) {
+            if (ours.includes(id)) own.requests += n;
+            else { people.requests += n; if (n >= perDay) people.atLimit++; }
+          }
+          return { people, ours: own };
+        };
+        const now = Date.now();
+        const [today, yesterday] = await Promise.all([sides(now), sides(now - 86_400_000)]);
+        personCache = { at: now, body: { perDay, refuse, ...today, yesterday } };
       }
       return json(200, personCache.body);
     }
