@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A free AI model you can call from any app, script or chatbot. Sign in with GitHub, get a key, no card. Works with the OpenAI SDK. Free tier.">
+<title>Flisk Inference: a free AI model API, no card</title>
+<meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eeece5" media="(prefers-color-scheme: light)">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://inference.flisk.si/">
+<link rel="alternate" hreflang="en" href="https://inference.flisk.si/">
+<link rel="alternate" hreflang="zh" href="https://inference.flisk.si/zh/">
+<link rel="alternate" hreflang="x-default" href="https://inference.flisk.si/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Flisk Inference">
+<meta property="og:title" content="Flisk Inference: a free AI model API, no card">
+<meta property="og:description" content="A free AI model you can call from any app, script or chatbot. Sign in with GitHub, get a key, no card. Works with the OpenAI SDK. Free tier.">
+<meta property="og:url" content="https://inference.flisk.si/"><meta property="og:image" content="https://inference.flisk.si/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Flisk Inference: a free AI model API, no card">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Flisk Inference: a free AI model API, no card"><meta name="twitter:image" content="https://inference.flisk.si/og.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2">
+<link rel="stylesheet" href="/home/home.css">
+<link rel="modulepreload" href="/home/data.js">
+<script>try{const t=localStorage.getItem("fi-theme");if(t)document.documentElement.dataset.theme=t}catch{}</script>
+<script defer data-domain="inference.flisk.si" src="https://flisk.sh/a.js"></script><script src="https://flisk.si/assets/bar.js" data-product="Inference" data-icon="flisk-inference" data-accent="#22c55e" data-siblings="Cilytics,Ranker" data-text="Free inference for agents and apps." defer></script>
+<script src="https://flisk.si/assets/footer.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="bar"><span class="pill" id="status" role="status">Free tier</span><b>No card needed</b><button type="button" data-to="models">Every kind of model, one key <i aria-hidden="true">→</i></button></div>
+<header class="nav"><div class="in"><a class="brand" href="/"><span>Inference</span></a>
+<nav aria-label="Page sections"><a href="#models">Models</a><a href="#routing">Routing</a><a href="#limits">Free limits</a><a href="#api">API</a></nav>
+<div class="right"><details class="lang-pick" id="lang"><summary aria-label="Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.6 3.9 5.9 3.9 9.5s-1.3 6.9-3.9 9.5c-2.6-2.6-3.9-5.9-3.9-9.5s1.3-6.9 3.9-9.5z"/></svg><span>EN</span></summary><div class="lang-menu"><a href="/" hreflang="en" lang="en" aria-current="true">English</a><a href="/zh/" hreflang="zh" lang="zh-Hans">中文 (简体)</a></div></details>
+<button class="theme" type="button" id="theme" aria-label="Toggle theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg></button>
+<a class="quiet" id="signin" href="?section=keys">Sign in</a><a class="btn sm" href="?section=keys">Get a key</a></div></div></header>
+<main id="main">
+<section class="hero"><div class="wrap"><div class="stage" id="stage"><svg class="wires" aria-hidden="true"></svg>
+<div class="copy"><h1>One key for <span class="px">every model</span> you use</h1><div class="acts"><a class="btn next-cta" data-next-cta href="?section=keys">Get a free key</a><a class="btn alt" href="https://github.com/flisk-sh/flisk-inference">Open source</a></div></div>
+<div class="flow"><div class="node"><span class="ball" id="app"><svg width="38" height="38" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 10 4 17l7 7M23 10l7 7-7 7M19 7l-4 20"/></svg></span><b>Your app</b><span class="cap">any app</span></div><span class="key" id="key"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="5" r="3.2"/><path d="m8.6 7.4-6 6M4.6 11.4l2 2"/></svg><span>one key</span></span><canvas id="tile" aria-hidden="true"></canvas></div>
+<p class="say" id="say"></p>
+<div class="kinds" id="kinds"></div></div></div></section>
+
+<section class="alt"><div class="wrap" id="models"><h2><span class="px" data-count></span> models <em>and voices</em></h2><div class="dir" id="dir"></div><p class="note">Limits are per person or key a day, and all of the free part is shared. "Called by" means that this Flisk app calls the model itself today.</p></div></section>
+
+<section><div class="wrap"><h2>Bring your own account<br><span class="px">0%</span> <em>on top</em></h2>
+<div class="duo"><div><h3>No five addresses</h3><ul class="card" id="addr"></ul></div><span class="arrow" aria-hidden="true">→</span><div class="glow"><h3>One address</h3><div class="paper"><p class="cap">inference.flisk.si</p><div id="rcpt"></div><div class="sum"><span class="cap">Flisk adds</span><b>$0.000</b></div></div></div></div>
+<div class="fee"><h3><span>0%</span> added fee.</h3><div class="term"><i>$</i> provider price <i>+</i> <b>$0.000 from Flisk</b> = your price <u></u></div><p class="note">› you pay the provider on your own account</p></div></div></section>
+
+<section class="alt"><div class="wrap"><h2>Ten Flisk apps <em>run on it</em></h2><ul class="apps" id="apps"></ul></div></section>
+
+<section><div class="wrap" id="routing"><h2>Routing that skips<br><em>a busy model</em></h2>
+<div class="board"><div class="jobs" id="j-list"><p class="cap">Job</p></div><div class="table"><div class="thead"><h3 id="j-name">Answer a chat</h3><p class="cap" id="j-by"></p><div class="seg" id="j-mode"></div><p class="keys"><span><i class="k ok"></i>answers</span><span><i class="k bad"></i>busy</span></p></div><div class="cols cap"><span>#</span><span></span><span>Model</span><span class="tk">Asked in this order</span><span>Result</span></div><div id="j-rows"></div><p class="note" id="j-note"></p></div></div></div></section>
+
+<section class="alt"><div class="wrap" id="limits"><h2>Free <em>every day</em><br>on one key</h2><p class="aside">Calls a day</p>
+<div class="chart" id="chart"></div>
+<div class="strip"><div><b>$0</b><p>to start<span>no card, sign in with GitHub</span></p></div><div><b>5 spare</b><p>models behind Flisk Wolf<span>asked when it is used up</span></p></div><div><b>45 s</b><p>at most for the spares<span>then it says it is busy</span></p></div></div>
+<p class="note">Each step up is ten times more. These are limits, not promises: the free part is small and shared, so a busy day can end early.</p></div></section>
+
+<section><div class="wrap" id="api"><h2>Your keys <em>stay yours</em></h2>
+<div class="trio"><div class="three"><div><h3>What is kept of a call</h3><ul class="card"><li>Prompts<span>none</span></li><li>Answers<span>none</span></li><li>Pictures and sound<span>none</span></li><li>Counts for the limits<span>a number</span></li></ul></div>
+<div><h3>Keys</h3><ul class="card"><li>Your Flisk key<span>only a hash</span></li><li>Your provider key<span class="g">encrypted</span></li><li>Shown again<span>last 4 characters</span></li></ul><p class="card tags"><span>OpenAI</span><span>Claude</span><span>OpenRouter</span><span>OpenCode Zen</span><span>Bedrock</span></p></div>
+<div><h3>Limits you can see</h3><p class="card cap hl">an example day</p><ul class="card" id="use"></ul></div></div>
+<div class="dark"><div class="tabs" id="c-tabs"></div><pre id="code"></pre></div></div>
+<p class="note more"><a href="?section=integrations">Ready code for GitHub Actions and the AI SDKs</a><a href="?section=usecases">Real answers and test scores</a><a href="https://github.com/flisk-sh/flisk-inference/blob/main/docs/api-contracts.md">API contracts</a></p></div></section>
+
+<section class="alt"><div class="wrap"><h2>Models from <span class="px" data-makers></span> <em>makers</em></h2><ul class="makers" id="makers"></ul></div></section>
+
+<section class="end"><div class="wrap"><div><h2>One key<br><em>for every model.</em></h2><div class="acts"><a class="btn" href="?section=keys">Get a free key</a><a class="btn alt" href="https://github.com/flisk-sh/flisk-inference">Open source</a></div></div><div class="badge"><img src="/icon.svg" alt="" width="118" height="118"></div></div></section>
+</main>
+<script type="module" src="/home/home.js"></script>
+</body>
+</html>

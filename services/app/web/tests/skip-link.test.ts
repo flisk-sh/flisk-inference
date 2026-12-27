@@ -7,6 +7,8 @@ import { createPortal } from "../src/portal";
 
 const skip = '<a class="skip-link" href="#main">Skip to content</a>';
 const indexHtml = readFileSync(join(import.meta.dir, "..", "public", "index.html"), "utf-8");
+const homeHtml = readFileSync(join(import.meta.dir, "..", "public", "home.html"), "utf-8");
+const homeCss = readFileSync(join(import.meta.dir, "..", "public", "home", "home.css"), "utf-8");
 
 describe("inference skip link", () => {
 	it("puts the skip link first in the app shell body", () => {
@@ -17,8 +19,13 @@ describe("inference skip link", () => {
 	it("gives the app main landmark an id for the skip link", () => {
 		expect(indexHtml).toContain('h("main",{id:"main"}');
 		expect(indexHtml).toContain('<main id="main">');
-		const landingBlock = indexHtml.slice(indexHtml.indexOf("function landing()"), indexHtml.indexOf("function shell("));
-		expect(landingBlock).toContain('h("main",{id:"main"}');
+	});
+
+	it("gives the home page the same skip link and landmark", () => {
+		expect(homeHtml).toMatch(/<body>\s*<a class="skip-link" href="#main">Skip to content<\/a>/);
+		expect(homeHtml).toContain('<main id="main">');
+		expect(homeCss).toMatch(/\.skip-link\{[^}]*left:-9999px/);
+		expect(homeCss).toMatch(/\.skip-link:focus\{[^}]*left:12px/);
 	});
 
 	it("keeps the app skip link hidden until focused", () => {

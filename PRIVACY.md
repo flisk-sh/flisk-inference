@@ -49,12 +49,12 @@ The code stores no prompt, answer, picture or recording in these tables.
 
 ## Other services a page loads
 
-- flisk.si: the Flisk bar (`bar.js`) and the stylesheet of the typeface Flisk Sans.
+- flisk.si: the Flisk bar (`bar.js`), the Flisk footer (`footer.js`) and the stylesheet of the typeface Flisk Sans.
 - raw.githubusercontent.com: the Flisk Sans font files. GitHub sees your IP address.
 - flisk.sh: Flisk Analytics counts page views, link clicks and how far a page is scrolled. Open any page with `#flisk-ignore` at the end of its address to stop being counted. What it stores in your browser is set by its own script, which is not in this repository.
 - avatars.githubusercontent.com: your GitHub picture, shown in the console after you sign in. GitHub sees your IP address.
 
-The typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com, with its stylesheet from flisk.si), so GitHub receives your IP address. The code font, JetBrains Mono, loads from GitHub in the same way. The code highlighter is served from this site. No page asks Google Fonts or cdnjs for anything.
+The typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com, with its stylesheet from flisk.si), so GitHub receives your IP address. The code font, JetBrains Mono, loads from GitHub in the same way. The code highlighter, and the pixel font (Handjet), 3D library and logos of the home page, are served from this site. No page asks Google Fonts or cdnjs for anything.
 
 ## What this page cannot tell you
 

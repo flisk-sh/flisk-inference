@@ -4,12 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileStore } from "../src/file-store";
 import { createPortal } from "../src/portal";
+import { homeData } from "./fixtures/home-data";
+import { HOME_HTML, HOME_WORDS } from "../src/home-zh";
 import { ZH_HEAD } from "../src/zh";
 
 const BASE = "https://inference.flisk.si";
 const html = readFileSync(join(import.meta.dir, "..", "public", "index.html"), "utf-8");
+const home = readFileSync(join(import.meta.dir, "..", "public", "home.html"), "utf-8");
 const get = (path: string, method = "GET") => createPortal({
-	publicUrl: BASE, upstreamUrl: "http://upstream.test", store: fileStore(mkdtempSync(join(tmpdir(), "inference-zh-"))), indexHtml: () => html,
+	publicUrl: BASE, upstreamUrl: "http://upstream.test", store: fileStore(mkdtempSync(join(tmpdir(), "inference-zh-"))), indexHtml: () => html, homeHtml: () => home,
 }).fetch(new Request(BASE + path, { method, headers: { accept: "text/html" } }));
 
 describe("Chinese page at /zh/", () => {
@@ -21,7 +24,7 @@ describe("Chinese page at /zh/", () => {
 		expect(body).toContain('<html lang="zh-Hans">');
 		expect(body).toContain('<link rel="canonical" href="https://inference.flisk.si/zh/">');
 		expect(body).toContain('<meta property="og:url" content="https://inference.flisk.si/zh/">');
-		expect(body).toContain("<h1>为你的应用提供免费 AI 模型。</h1>");
+		expect(body).toContain('<h1>一个密钥，<span class="px">所有模型</span></h1>');
 		expect(body.match(/<h1[\s>]/g)?.length).toBe(1);
 		expect(body).not.toContain("<title>Flisk Inference: a free AI model API");
 	});
@@ -30,9 +33,9 @@ describe("Chinese page at /zh/", () => {
 		const body = await (await get("/")).text();
 		expect(body).toContain('<html lang="en">');
 		expect(body).toContain('<link rel="canonical" href="https://inference.flisk.si/">');
-		expect(body).toContain("<h1>A free AI model for your apps.</h1>");
-		expect(body).not.toContain("<h1>为你的应用");
-		expect(body).not.toContain("zh-Hans\">");
+		expect(body).toContain('<h1>One key for <span class="px">every model</span> you use</h1>');
+		expect(body).not.toContain("<h1>一个密钥");
+		expect(body).not.toContain("window.ZH");
 		for (const [lang, href] of [["en", "/"], ["zh", "/zh/"], ["x-default", "/"]])
 			expect(body).toContain(`<link rel="alternate" hreflang="${lang}" href="${BASE}${href}">`);
 	});
@@ -58,7 +61,39 @@ describe("Chinese page at /zh/", () => {
 	});
 
 	it("every head and fallback replacement still matches the English page", () => {
-		for (const [en] of ZH_HEAD) expect(html.includes(en.replaceAll("{BASE}", BASE)), en).toBe(true);
+		for (const page of [html, home]) for (const [en] of ZH_HEAD) expect(page.includes(en.replaceAll("{BASE}", BASE)), en).toBe(true);
+	});
+
+	it("serves the console, not the home page, when a section is asked for", async () => {
+		for (const path of ["/?section=keys", "/zh/?section=keys"]) {
+			const body = await (await get(path)).text();
+			expect(body).toContain('<div id="root">');
+			expect(body).not.toContain("/home/home.js");
+		}
+	});
+
+	it("every piece of the home page's Chinese text still matches the English page", () => {
+		for (const [en, zh] of HOME_HTML) {
+			expect(home.includes(en), en).toBe(true);
+			expect(zh).not.toBe(en);
+		}
+	});
+
+	it("leaves no English sentence in the body of the Chinese home page", async () => {
+		const body = await (await get("/zh/")).text();
+		const main = body.slice(body.indexOf("<main"), body.indexOf("</main>"));
+		const text = [...main.matchAll(/>([^<>]+)</g)].map((m) => m[1]!.trim());
+		const left = text.filter((t) => /[a-z]{3}/i.test(t) && !/[一-鿿]/.test(t));
+		expect(left).toEqual(["inference.flisk.si", "OpenAI", "Claude", "OpenRouter", "OpenCode Zen", "Bedrock"]);
+	});
+
+	it("every word home.js draws has a Chinese entry, and every entry is used", () => {
+		const code = ["data.js", "home.js"].map((f) => readFileSync(join(import.meta.dir, "..", "public", "home", f), "utf-8")).join("\n");
+		expect(Object.keys(HOME_WORDS).filter((w) => !code.includes(`'${w}'`) && !/^\d|^free|^chat$/i.test(w))).toEqual([]);
+		for (const { name, does, models } of homeData.KINDS) for (const w of [name, does, ...models.map((m: string[]) => m[2]).filter(Boolean)]) expect(HOME_WORDS[w], w).toBeTruthy();
+		for (const j of homeData.JOBS) for (const w of [j.name, j.note]) expect(HOME_WORDS[w], w).toBeTruthy();
+		for (const a of homeData.APPS) expect(HOME_WORDS[a[3]], a[3]).toBeTruthy();
+		for (const [name, , who] of homeData.FREE_DAY) expect(HOME_WORDS[who], name).toBeTruthy();
 	});
 
 	it("every key in the translation table is a string that exists in the page", () => {

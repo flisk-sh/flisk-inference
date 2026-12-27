@@ -1,4 +1,5 @@
 // The pages ask no Google Fonts or cdnjs; the typefaces (Flisk Sans, JetBrains Mono) come from flisk.si and GitHub, highlight.js is in public/ (docs: PRIVACY.md).
+import { zhHome } from "../src/home-zh";
 import { describe, expect, it } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -83,10 +84,9 @@ describe("privacy page", () => {
 	it("is the shared notice: the old address goes there", () => {
 		expect(readFileSync(join(pub, "_redirects"), "utf-8")).toContain("/privacy https://flisk.si/privacy/ 301");
 	});
-	it("is linked from the footer with the shared terms, in English and (through the same footer) Chinese", () => {
-		expect(html).toContain('h("a",{href:"https://flisk.si/privacy/"},"Privacy")');
-		expect(html).toContain('h("a",{href:"https://flisk.si/terms/"},"Terms")');
-		expect(html).toContain('"Privacy":"隐私"');
+	it("is linked with the shared terms by the shared footer, which the home page loads in both languages", () => {
+		const home = readFileSync(join(pub, "home.html"), "utf-8");
+		for (const page of [home, zhHome(home, "https://inference.flisk.si")]) expect(page).toContain('<script src="https://flisk.si/assets/footer.js" defer></script>');
 	});
 	it("names no company and no person, and claims no legal compliance", () => {
 		expect(md).not.toMatch(/GDPR|CCPA|compliant|compliance|Inc\.|Ltd|LLC/i);

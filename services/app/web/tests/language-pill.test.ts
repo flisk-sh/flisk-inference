@@ -39,8 +39,8 @@ describe("language pill in the header", () => {
 		expect(pageLangs().map((l) => l.path)).toEqual(["/", "/zh/"]);
 	});
 
-	it("is built into the landing header and the console sidebar, and the old switcher is gone", () => {
-		expect(html.split("langPick()").length - 1).toBe(2);
+	it("is built into the console sidebar, and the old switcher is gone", () => {
+		expect(html.split("langPick()").length - 1).toBe(1);
 		expect(html).not.toContain("langLink");
 		expect(html).not.toContain("切换到中文");
 		expect(html).not.toContain("Switch to English");

@@ -161,6 +161,7 @@ function handle(req: Request, env: Env): Promise<Response> {
       beta: true,
       asset: (path) => env.ASSETS.fetch(new Request(new URL(path, env.PUBLIC_URL))),
       indexHtml: async () => (await env.ASSETS.fetch(new Request(new URL("/index.html", env.PUBLIC_URL)))).text(),
+      homeHtml: async () => (await env.ASSETS.fetch(new Request(new URL("/home.html", env.PUBLIC_URL)))).text(),
     });
     return portal.fetch(req);
   }

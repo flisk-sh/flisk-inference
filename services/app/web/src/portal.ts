@@ -18,6 +18,7 @@ import { imageDraw, imageError, type ImagesOptions } from "./images";
 import { COGITO_HEADERS, cogitoFrames, cogitoLevel, wantsCogito } from "./cogito";
 import type { AiBinding, ChatMessage } from "./workers-ai";
 import { zhPage } from "./zh";
+import { zhHome } from "./home-zh";
 import { answerImage, visionCheck, visionCompletion, type VisionCounter } from "./vision";
 import type { ServicePerson } from "./service-callers";
 import { type SttStore, sttError, STT_PATHS } from "./stt";
@@ -56,7 +57,8 @@ export interface PortalOptions {
   login?: { publicKey: string; origin?: string };
   github?: { clientId: string; clientSecret: string };
   devLogin?: () => Promise<GithubUser>; // local sign-in as the machine's gh user; never set in production
-  indexHtml: () => string | Promise<string>; // the landing page and console
+  indexHtml: () => string | Promise<string>; // the console (/?section=...)
+  homeHtml?: () => string | Promise<string>; // the home page (/ without a section, docs/adr/0009); missing: the console answers / too
   asset?: (path: string) => Response | Promise<Response>; // the icons in public/ (ICONS); missing: 404
   maxBody?: number;                   // bytes
   // POST /v1/messages (Anthropic format, e.g. Claude Code): one vision + tool model, its own daily request limit and body size (screenshots).
@@ -305,7 +307,7 @@ export function createPortal(opts: PortalOptions) {
       target.search = new URL(req.url).search;
       return bodyFor(new Response(null, { status: 301, headers: { location: target.href } }));
     }
-    // Chinese: the same page and script under /zh/; the script reads the path. /zh gets its trailing slash.
+    // Chinese: the same pages and scripts under /zh/. /zh gets its trailing slash.
     if (read && path === "/zh") {
       const target = new URL("/zh/", opts.publicUrl);
       target.search = url.search;
@@ -325,10 +327,12 @@ export function createPortal(opts: PortalOptions) {
       });
       return new Response(matches || req.method === "HEAD" ? null : html, { status: matches ? 304 : 200, headers });
     };
-    if (read && path === "/zh/")
-      return cachedHtml(zhPage(await opts.indexHtml(), opts.publicUrl), { "content-language": "zh-Hans" });
-    if (read && path === "/")
-      return cachedHtml(await opts.indexHtml());
+    if (read && (path === "/" || path === "/zh/")) {
+      const home = opts.homeHtml && !url.searchParams.has("section");
+      const html = home ? await opts.homeHtml!() : await opts.indexHtml();
+      if (path === "/") return cachedHtml(html);
+      return cachedHtml(home ? zhHome(html, opts.publicUrl) : zhPage(html, opts.publicUrl), { "content-language": "zh-Hans" });
+    }
     // The model picker: a small page that other *.flisk.si sites put in an iframe (frame-ancestors below), and the script that does it.
     if (read && opts.ownProviders && path === "/picker")
       return bodyFor(new Response(pickerHtml(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store",
