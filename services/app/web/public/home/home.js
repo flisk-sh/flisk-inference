@@ -1,6 +1,7 @@
 // The home page (docs/adr/0009). home.html holds the text; this file draws the lists from data.js and runs the motion.
 // Chinese: the server puts window.ZH (src/home-zh.ts) in the page at /zh/, and T() swaps every string that has an entry there.
-{
+import { LOGO, KINDS, DRIFT, ADDRESSES, RECEIPT, APPS, JOBS, FREE_DAY, MAKERS, CALLS } from './data.js';
+
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 const T = (s) => window.ZH?.[s] ?? s, F = (s, vars) => T(s).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
 const LOCALE = window.ZH ? 'zh-CN' : 'en';
@@ -32,7 +33,7 @@ const choose = (box, names, pick, first = 0) => {
       else { const x = e.l - 17, y = c.b - w * 0.1; wires[i].setAttribute('d', `M${c.x} ${y}C${c.x} ${y + 46} ${x} ${y + 4} ${x} ${y + 64}L${x} ${e.y - 11}Q${x} ${e.y} ${x + 11} ${e.y}`); }
     });
   };
-  new ResizeObserver(draw).observe(stage); document.fonts?.ready.then(draw);
+  new ResizeObserver(draw).observe(stage); void document.fonts?.ready.then(draw);
   // a short bright dash that runs along a wire
   const send = (path, color, live, ms) => new Promise((done) => {
     const n = path.getTotalLength(), d = add(color); d.classList.add('dash'); d.setAttribute('d', path.getAttribute('d')); const L = 34, t0 = performance.now();
@@ -53,14 +54,15 @@ const choose = (box, names, pick, first = 0) => {
       light(i); tell(i); await wait(i === first && stay ? 4200 : 1500);
     }
   };
-  rows.forEach((r, i) => r.addEventListener('click', () => go(i, true)));
-  cv.addEventListener('click', () => go((rows.findIndex((r) => r.classList.contains('on')) + 1) % KINDS.length));
+  rows.forEach((r, i) => r.addEventListener('click', () => void go(i, true)));
+  cv.addEventListener('click', () => void go((rows.findIndex((r) => r.classList.contains('on')) + 1) % KINDS.length));
   // The glass tile needs three.js (150 KB on the wire), so it comes after the page itself. Until then, and with no WebGL, the flat star stands in.
   let g3d = null;
   const script = (src) => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: no })));
-  const load = () => script('/vendor/three-0.128.0/three.min.js').then(() => script('/home/tile.js')).then(() => { g3d = tile(cv, REDUCED); if (g3d) cv.classList.add('live'); }).catch(() => {});
-  if (document.readyState === 'complete') load(); else addEventListener('load', load);
-  tell(0); draw(); go(0);
+  const load = () => script('/vendor/three-0.128.0/three.min.js')
+    .then(() => import('./tile.js')).then(({ tile }) => { g3d = tile(cv, REDUCED); if (g3d) cv.classList.add('live'); }).catch(() => {});
+  if (document.readyState === 'complete') void load(); else addEventListener('load', load);
+  tell(0); draw(); void go(0);
 }
 
 // ---- every model
@@ -87,20 +89,20 @@ $('#apps').innerHTML = APPS.map(([n, i, m, t, d]) => `<li><div class="thumb${d ?
   const show = () => {
     const j = JOBS[job]; $('#j-name').textContent = T(j.name); $('#j-by').textContent = F('{n} models · asked by {app}', { n: j.order.length, app: j.by }); $('#j-note').textContent = `${T(j.note)} ${T('Tap a model to make it busy.')}`;
     box.innerHTML = j.order.map(([n, m], i) => `<button type="button" class="mr" aria-pressed="false"><span>0${i + 1}</span>${mark(m, n)}<b>${esc(n)}</b><span class="ticks"><i></i></span><span class="res"></span></button>`).join('');
-    $$('.mr', box).forEach((r, i) => r.addEventListener('click', () => { busy.has(i) ? busy.delete(i) : busy.add(i); run(); }));
-    run();
+    $$('.mr', box).forEach((r, i) => r.addEventListener('click', () => { if (busy.has(i)) busy.delete(i); else busy.add(i); void run(); }));
+    void run();
   };
   const run = async () => {
     const live = begin('job'), rows = $$('.mr', box), set = (i, c, t) => { rows[i].className = 'mr ' + c; $('.res', rows[i]).textContent = T(t); };
     rows.forEach((r, i) => { set(i, '', 'waiting'); r.setAttribute('aria-pressed', busy.has(i)); });
     $$('button', mode).forEach((b, i) => b.setAttribute('aria-pressed', i === (busy.size === 0 ? 0 : busy.size === 1 && busy.has(0) ? 1 : busy.size >= rows.length ? 2 : -1)));
     for (let i = 0; i < rows.length; i++) {
-      if (!still()) { rows[i].offsetWidth; set(i, 'try', 'asking'); await wait(busy.has(i) ? 420 : 850); if (!live()) return; }
+      if (!still()) { void rows[i].offsetWidth; set(i, 'try', 'asking'); await wait(busy.has(i) ? 420 : 850); if (!live()) return; }
       if (busy.has(i)) { set(i, 'bad', 'busy'); if (!still()) await wait(260); if (!live()) return; continue; }
       set(i, 'ok', 'answers'); for (let n = i + 1; n < rows.length; n++) set(n, '', 'not needed'); return;
     }
   };
-  choose(mode, ['None busy', 'First one busy', 'All busy'], (i) => { busy = new Set(i === 0 ? [] : i === 1 ? [0] : JOBS[job].order.map((_, n) => n)); run(); }, 1);
+  choose(mode, ['None busy', 'First one busy', 'All busy'], (i) => { busy = new Set(i === 0 ? [] : i === 1 ? [0] : JOBS[job].order.map((_, n) => n)); void run(); }, 1);
   $$('button', list).forEach((b, i, all) => b.addEventListener('click', () => { all.forEach((x) => x.setAttribute('aria-pressed', x === b)); job = i; busy = new Set([0]); show(); }));
   show(); seen($('.board'), run, 0.3);
 }
@@ -115,6 +117,7 @@ $('#apps').innerHTML = APPS.map(([n, i, m, t, d]) => `<li><div class="thumb${d ?
 {
   const names = Object.keys(CALLS), put = (i) => { $('#code').innerHTML = esc(CALLS[names[i]]).replace(/&quot;(?:(?!&quot;|\n).)*&quot;/g, '<span class="s">$&</span>'); };
   choose($('#c-tabs'), names, put, 2); put(2);
+  $('#code').tabIndex = 0; // long lines scroll sideways: reachable with the keyboard
 }
 
 // ---- the bar and the header
@@ -134,5 +137,4 @@ $('#apps').innerHTML = APPS.map(([n, i, m, t, d]) => `<li><div class="thumb${d ?
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lang.open) { lang.open = false; $('summary', lang).focus(); } });
   fetch('/api/status').then((r) => r.json()).then((s) => { $('#status').textContent = T(s.ok ? 'Model online' : 'Model offline right now'); $('#status').classList.toggle('bad', !s.ok); }).catch(() => {});
   fetch('/api/me').then((r) => (r.ok ? r.json() : null)).then((me) => { if (me?.login) $('#signin').textContent = T('Console'); }).catch(() => {});
-}
 }

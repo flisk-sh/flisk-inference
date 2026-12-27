@@ -1,6 +1,6 @@
 // The hero's 3D object: a stack of frosted glass slabs with the Inference star set into the front one.
 // Needs three.js 0.128 (window.THREE). `REDUCED` is the media query for reduced motion: the tile then stands still.
-function tile(canvas, REDUCED) {
+export function tile(canvas, REDUCED) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true }); } catch { return null; }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));

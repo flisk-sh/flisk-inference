@@ -21,7 +21,7 @@ export const HOME_HTML: Array<[string, string]> = [
   [">Open source</a>", ">开源</a>"],
   ['<b>Your app</b><span class="cap">any app</span>', '<b>你的应用</b><span class="cap">任意应用</span>'],
   ["<span>one key</span>", "<span>一个密钥</span>"],
-  ['aria-label="A glass tile with the Inference star on it"', 'aria-label="带有 Inference 星形标志的玻璃方块"'],
+  ['<h3 id="j-name">Answer a chat</h3>', '<h3 id="j-name">回答聊天</h3>'],
   ["</span> models <em>and voices</em></h2>", "</span> 个模型<em>与语音</em></h2>"],
   ['Limits are per person or key a day, and all of the free part is shared. "Called by" means that this Flisk app calls the model itself today.', "额度按每人或每个密钥每天计算，免费部分由所有人共用。“由某应用调用”表示目前由该 Flisk 应用自己调用这个模型。"],
   ['<h2>Bring your own account<br><span class="px">0%</span> <em>on top</em></h2>', '<h2>使用你自己的账号<br><span class="px">0%</span> <em>加价</em></h2>'],
@@ -87,5 +87,5 @@ export function zhHome(html: string, base: string): string {
   let out = zhPage(html, base);
   for (const [en, zh] of HOME_HTML) out = out.split(en).join(zh);
   const words = JSON.stringify(HOME_WORDS).replaceAll("<", "\\u003c");
-  return out.replace('<script src="/home/data.js"', () => `<script>window.ZH=${words}</script><script src="/home/data.js"`);
+  return out.replace('<script type="module"', () => `<script>window.ZH=${words}</script><script type="module"`);
 }

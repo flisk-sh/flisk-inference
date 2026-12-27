@@ -21,6 +21,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2">
 <link rel="stylesheet" href="/home/home.css">
+<link rel="modulepreload" href="/home/data.js">
 <script>try{const t=localStorage.getItem("fi-theme");if(t)document.documentElement.dataset.theme=t}catch{}</script>
 <script defer data-domain="inference.flisk.si" src="https://flisk.sh/a.js"></script><script src="https://flisk.si/assets/bar.js" data-product="Inference" data-icon="flisk-inference" data-accent="#22c55e" data-siblings="Cilytics,Ranker" data-text="Free inference for agents and apps." defer></script>
 <script src="https://flisk.si/assets/footer.js" defer></script>
@@ -36,7 +37,7 @@
 <main id="main">
 <section class="hero"><div class="wrap"><div class="stage" id="stage"><svg class="wires" aria-hidden="true"></svg>
 <div class="copy"><h1>One key for <span class="px">every model</span> you use</h1><div class="acts"><a class="btn next-cta" data-next-cta href="?section=keys">Get a free key</a><a class="btn alt" href="https://github.com/flisk-sh/flisk-inference">Open source</a></div></div>
-<div class="flow"><div class="node"><span class="ball" id="app"><svg width="38" height="38" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 10 4 17l7 7M23 10l7 7-7 7M19 7l-4 20"/></svg></span><b>Your app</b><span class="cap">any app</span></div><span class="key" id="key"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="5" r="3.2"/><path d="m8.6 7.4-6 6M4.6 11.4l2 2"/></svg><span>one key</span></span><canvas id="tile" role="img" aria-label="A glass tile with the Inference star on it"></canvas></div>
+<div class="flow"><div class="node"><span class="ball" id="app"><svg width="38" height="38" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 10 4 17l7 7M23 10l7 7-7 7M19 7l-4 20"/></svg></span><b>Your app</b><span class="cap">any app</span></div><span class="key" id="key"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="5" r="3.2"/><path d="m8.6 7.4-6 6M4.6 11.4l2 2"/></svg><span>one key</span></span><canvas id="tile" aria-hidden="true"></canvas></div>
 <p class="say" id="say"></p>
 <div class="kinds" id="kinds"></div></div></div></section>
 
@@ -49,7 +50,7 @@
 <section class="alt"><div class="wrap"><h2>Ten Flisk apps <em>run on it</em></h2><ul class="apps" id="apps"></ul></div></section>
 
 <section><div class="wrap" id="routing"><h2>Routing that skips<br><em>a busy model</em></h2>
-<div class="board"><div class="jobs" id="j-list"><p class="cap">Job</p></div><div class="table"><div class="thead"><h3 id="j-name"></h3><p class="cap" id="j-by"></p><div class="seg" id="j-mode"></div><p class="keys"><span><i class="k ok"></i>answers</span><span><i class="k bad"></i>busy</span></p></div><div class="cols cap"><span>#</span><span></span><span>Model</span><span class="tk">Asked in this order</span><span>Result</span></div><div id="j-rows"></div><p class="note" id="j-note"></p></div></div></div></section>
+<div class="board"><div class="jobs" id="j-list"><p class="cap">Job</p></div><div class="table"><div class="thead"><h3 id="j-name">Answer a chat</h3><p class="cap" id="j-by"></p><div class="seg" id="j-mode"></div><p class="keys"><span><i class="k ok"></i>answers</span><span><i class="k bad"></i>busy</span></p></div><div class="cols cap"><span>#</span><span></span><span>Model</span><span class="tk">Asked in this order</span><span>Result</span></div><div id="j-rows"></div><p class="note" id="j-note"></p></div></div></div></section>
 
 <section class="alt"><div class="wrap" id="limits"><h2>Free <em>every day</em><br>on one key</h2><p class="aside">Calls a day</p>
 <div class="chart" id="chart"></div>
@@ -60,13 +61,13 @@
 <div class="trio"><div class="three"><div><h3>What is kept of a call</h3><ul class="card"><li>Prompts<span>none</span></li><li>Answers<span>none</span></li><li>Pictures and sound<span>none</span></li><li>Counts for the limits<span>a number</span></li></ul></div>
 <div><h3>Keys</h3><ul class="card"><li>Your Flisk key<span>only a hash</span></li><li>Your provider key<span class="g">encrypted</span></li><li>Shown again<span>last 4 characters</span></li></ul><p class="card tags"><span>OpenAI</span><span>Claude</span><span>OpenRouter</span><span>OpenCode Zen</span><span>Bedrock</span></p></div>
 <div><h3>Limits you can see</h3><p class="card cap hl">an example day</p><ul class="card" id="use"></ul></div></div>
-<div class="dark"><div class="tabs" id="c-tabs"></div><pre id="code" tabindex="0"></pre></div></div>
+<div class="dark"><div class="tabs" id="c-tabs"></div><pre id="code"></pre></div></div>
 <p class="note more"><a href="?section=integrations">Ready code for GitHub Actions and the AI SDKs</a><a href="?section=usecases">Real answers and test scores</a><a href="https://github.com/flisk-sh/flisk-inference/blob/main/docs/api-contracts.md">API contracts</a></p></div></section>
 
 <section class="alt"><div class="wrap"><h2>Models from <span class="px" data-makers></span> <em>makers</em></h2><ul class="makers" id="makers"></ul></div></section>
 
 <section class="end"><div class="wrap"><div><h2>One key<br><em>for every model.</em></h2><div class="acts"><a class="btn" href="?section=keys">Get a free key</a><a class="btn alt" href="https://github.com/flisk-sh/flisk-inference">Open source</a></div></div><div class="badge"><img src="/icon.svg" alt="" width="118" height="118"></div></div></section>
 </main>
-<script src="/home/data.js" defer></script><script src="/home/home.js" defer></script>
+<script type="module" src="/home/home.js"></script>
 </body>
 </html>

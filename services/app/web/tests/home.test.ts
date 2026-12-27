@@ -41,7 +41,8 @@ describe("home page facts", () => {
 describe("home page files", () => {
   test("every local file the page, its styles and its scripts name exists", () => {
     const named = [read("home.html"), read("home/home.css"), read("home/home.js")].join("\n").match(/\/(?:home|vendor)\/[\w./-]+\.\w+/g) ?? [];
-    expect(named.length).toBeGreaterThan(5);
+    expect(named.length).toBeGreaterThan(4);
+    for (const [, own] of read("home/home.js").matchAll(/(?:from |import\()'\.\/([\w.-]+)'/g)) expect(existsSync(join(pub, "home", own!)), own).toBe(true);
     for (const path of named) expect(existsSync(join(pub, path)), path).toBe(true);
     for (const [, icon] of homeData.APPS) expect(existsSync(join(pub, "home/apps", `${icon}.svg`)), icon).toBe(true);
     const logos = new Set(Object.values(homeData.LOGO).filter(Boolean) as string[]);
@@ -51,7 +52,7 @@ describe("home page files", () => {
 
   test("scripts come from this site or a Flisk one, and none blocks the first paint", () => {
     for (const tag of read("home.html").match(/<script\b[^>]*\bsrc=[^>]*>/g) ?? []) {
-      expect(tag).toMatch(/\sdefer(\s|>)/);
+      expect(tag).toMatch(/\sdefer(\s|>)|type="module"/);
       expect(tag).toMatch(/src="(\/home\/|https:\/\/flisk\.(si|sh)\/)/);
     }
   });
