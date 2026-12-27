@@ -505,7 +505,7 @@ addEventListener("load",()=>{if(hlMissed&&window.hljs){hlMissed=false;route()}})
 (async()=>{theme();
  try{cfg=await (await fetch("/api/config")).json()}catch{}
  document.title=cfg.name||"Flisk Inference";
- const [m,s]=await Promise.all([api("/api/me").catch(()=>null),fetch("/api/status").then(r=>r.json()).catch(()=>null)]);me=m;status=s;route()})();
+ const [m,s]=await Promise.all([api("/api/me").catch(()=>null),fetch("/api/status").then(r=>r.json()).catch(()=>null)]);me=m;status=s;if(me){window.fliskMenu={folded:true};dispatchEvent(new Event("flisk:menu"))}route()})();
 </script>
 </body>
 </html>
