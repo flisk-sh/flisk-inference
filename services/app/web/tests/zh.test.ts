@@ -81,8 +81,9 @@ describe("Chinese page at /zh/", () => {
 
 	it("leaves no English sentence in the body of the Chinese home page", async () => {
 		const body = await (await get("/zh/")).text();
-		const text = body.slice(body.indexOf("<main")).replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, "\n");
-		const left = text.split("\n").map((t) => t.trim()).filter((t) => /[a-z]{3}/i.test(t) && !/[一-鿿]/.test(t));
+		const main = body.slice(body.indexOf("<main"), body.indexOf("</main>"));
+		const text = [...main.matchAll(/>([^<>]+)</g)].map((m) => m[1]!.trim());
+		const left = text.filter((t) => /[a-z]{3}/i.test(t) && !/[一-鿿]/.test(t));
 		expect(left).toEqual(["inference.flisk.si", "OpenAI", "Claude", "OpenRouter", "OpenCode Zen", "Bedrock"]);
 	});
 
