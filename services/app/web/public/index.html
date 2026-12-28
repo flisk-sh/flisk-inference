@@ -50,6 +50,8 @@ button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:2px soli
 table{width:100%;border-collapse:collapse;font-size:14px}th{font:500 11px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--faint);text-align:left;white-space:nowrap}th,td{padding:11px 10px;border-bottom:1px solid var(--line)}th{border-bottom-color:var(--line2)}td.num{font-variant-numeric:tabular-nums;text-align:right}th.num{text-align:right}
 tr.hl td{background:var(--tint)}.bar-cell{display:flex;align-items:center;gap:10px}.meter{flex:1;height:6px;border-radius:99px;background:var(--panel2);overflow:hidden;min-width:60px}.meter b{display:block;height:100%;background:var(--acc)}
 .app{display:grid;grid-template-columns:236px 1fr;min-height:100vh}
+/* The Flisk side menu (flisk.si/assets/side.js) says this while it stands beside the page: it has the rows of the column, and the header takes the column's two buttons. */
+.tools{display:none}[data-flisk-side=column] .app{grid-template-columns:minmax(0,1fr)}[data-flisk-side=column] .app>aside{display:none}[data-flisk-side=column] .tools{display:flex;gap:8px;align-items:center}
 aside{background:var(--bg2);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
 aside .brand{padding:6px 10px 16px}.nav a{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;text-decoration:none;color:var(--mut);font-weight:600;font-size:14px}.nav a:hover{background:var(--panel2);color:var(--ink)}.nav a.on{background:var(--tint);color:var(--acctext)}
 .nav svg{width:18px;height:18px;flex:none}aside .foot{margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:10px}
@@ -161,7 +163,7 @@ const ZH=/^\/zh(\/|$)/.test(location.pathname);
 const HOME=ZH?"/zh/":"/";
 const ZH_T={
  "Use cases":"使用场景","Console":"控制台","Sign in":"登录","Sign out":"退出登录","Toggle theme":"切换主题","Copy code":"复制代码","Copy":"复制",
- "Model online":"模型在线","Model offline":"模型离线",
+ "Model online":"模型在线","Model offline":"模型离线","Online":"在线","Offline":"离线","% left today":"% 今日剩余","Calls to it fail for now.":"目前调用会失败。",
  "free model":"免费模型",
  "See it work":"查看效果",
  "You get":"你得到","You send":"你发送",
@@ -437,13 +439,14 @@ function limitsCard(today){const L=cfg.limits||{};const used=today?today.used:0,
 
 /* ---------- console ---------- */
 const NAV=[["overview","Overview","home"],["usecases","Use cases","bulb"],["keys","API keys","key"],["model","Your model","plug"],["usage","Usage","chart"],["integrations","Integrations","plug"],["docs","Docs","book"]];
+const tools=()=>[langPick(),h("button",{class:"theme","aria-label":"Toggle theme",onclick:toggleTheme,html:SVG.moon})];
 function shell(section,title,body){
  return h("div",{class:"app"},
   h("aside",{},h("a",{class:"brand",href:HOME,html:"<span>Inference</span>"}),
    h("nav",{class:"nav"},...NAV.map(([k,l,i])=>h("a",{href:"?section="+k,class:section===k?"on":"","aria-current":section===k?"page":null,html:SVG[i]+"<span>"+T(l)+"</span>"}))),
    h("div",{class:"foot"},h("div",{class:"who"},me&&me.avatar?h("img",{src:me.avatar,alt:"",width:30,height:30}):h("div",{class:"avatar"}),whoSpan(me)),
-    h("div",{style:"display:flex;gap:8px;align-items:center"},langPick(),h("button",{class:"theme","aria-label":"Toggle theme",onclick:toggleTheme,html:SVG.moon}),me?h("a",{class:"btn sm",href:"/auth/logout"},"Sign out"):null))),
-  h("main",{id:"main"},h("header",{},h("h1",{},title,cfg.beta?h("span",{class:"tag assess",style:"margin-left:10px;vertical-align:middle"},"Free tier"):null),h("span",{class:"pill"},h("i",{class:"dot "+(status?(status.ok?"ok":"bad"):"")}),status?(status.ok?"Model online":"Model offline"):"…")),h("div",{class:"content"},body)))}
+    h("div",{style:"display:flex;gap:8px;align-items:center"},...tools(),me?h("a",{class:"btn sm",href:"/auth/logout"},"Sign out"):null))),
+  h("main",{id:"main"},h("header",{},h("h1",{},title,cfg.beta?h("span",{class:"tag assess",style:"margin-left:10px;vertical-align:middle"},"Free tier"):null),h("span",{class:"pill"},h("i",{class:"dot "+(status?(status.ok?"ok":"bad"):"")}),status?(status.ok?"Model online":"Model offline"):"…"),h("span",{class:"tools"},...tools())),h("div",{class:"content"},body)))}
 function betaNote(){return h("div",{class:"card",style:"border-color:var(--amber);margin-bottom:18px"},h("b",{},"Free tier"),h("p",{style:"color:var(--mut);margin:4px 0 0"},"Free, with no card. Usage is shared by everyone, and keys may be reset."))}
 function loginView(){
  const b=h("div",{class:"login-card"},h("div",{class:"card"},h("h2",{style:"font-size:22px;margin-bottom:8px"},"Sign in"),h("p",{style:"color:var(--mut)"},"Use your GitHub account to create API keys and see your usage. We only read your public login."),h("div",{class:"cta",id:"lb"})));
@@ -494,6 +497,18 @@ function docsView(){const row=(a,b)=>h("tr",{},h("td",{class:"mono",style:"white
  h("p",{style:"margin-top:18px"},h("a",{class:"btn sm",href:"?section=integrations"},"Code for your SDK")))}
 async function modelView(){return h("div",{},h("p",{class:"sub"},"Run your calls on your own OpenAI, Claude or OpenRouter account instead of the free shared model. Paste the key once: it is stored encrypted and never shown again."),h("div",{class:"card"},h("iframe",{src:"/picker",title:"Choose your model",style:"width:100%;height:340px;border:0"})),h("p",{style:"color:var(--mut);margin-top:14px;font-size:13px"},"Other Flisk sites (chat, fleet, host) show this same picker and use your choice."))}
 const VIEWS={model:["Your model",modelView],overview:["Overview",overview],usecases:["Use cases",async()=>useCasesView()],integrations:["Integrations",async()=>integrationsView()],keys:["API keys",keysView],usage:["Usage",usageView],docs:["Docs",async()=>docsView()]};
+// The Flisk side menu (flisk.si/assets/side.js): the pages of this console, and what is true of them now. It is for a signed-in person only.
+const PICTURES={overview:"flisk-inference",usecases:"library",keys:"login",model:"flisk-model",usage:"flisk-analytics",integrations:"connectors",docs:"doc"};
+const QUIET=["usecases","integrations","docs"];
+function sideMenu(signals={}){const now=new URLSearchParams(location.search).get("section"),section=VIEWS[now]?now:"overview";
+ const row=([k,l])=>({label:T(l),picture:PICTURES[k],href:"?section="+k,current:k===section,...signals[k]});
+ window.fliskMenu={rows:NAV.filter(([k])=>!QUIET.includes(k)).map(row),foot:NAV.filter(([k])=>QUIET.includes(k)).map(row),
+  ...(status&&!status.ok?{alert:{title:T("Model offline"),about:T("Calls to it fail for now.")}}:{})};
+ dispatchEvent(new Event("flisk:menu"))}
+async function sideAnswers(){const [ks,u]=await Promise.all(["/api/keys","/api/usage"].map(p=>api(p).catch(()=>null)));
+ const today=u&&u.today&&u.today.limit?Math.max(0,Math.round(100-u.today.used/u.today.limit*100)):null;
+ sideMenu({overview:status?{signal:T(status.ok?"Online":"Offline"),tone:status.ok?"good":"bad"}:{},keys:ks&&ks.length?{signal:String(ks.length)}:{},
+  usage:today===null?{}:{signal:today+T("% left today"),tone:today<=10?"bad":today<=40?"warn":""}})}
 async function route(){
  const q=new URLSearchParams(location.search).get("section");const root=$("#root");root.textContent="";
  const section=VIEWS[q]?q:"overview";
@@ -505,7 +520,7 @@ addEventListener("load",()=>{if(hlMissed&&window.hljs){hlMissed=false;route()}})
 (async()=>{theme();
  try{cfg=await (await fetch("/api/config")).json()}catch{}
  document.title=cfg.name||"Flisk Inference";
- const [m,s]=await Promise.all([api("/api/me").catch(()=>null),fetch("/api/status").then(r=>r.json()).catch(()=>null)]);me=m;status=s;if(me){window.fliskMenu={folded:true};dispatchEvent(new Event("flisk:menu"))}route()})();
+ const [m,s]=await Promise.all([api("/api/me").catch(()=>null),fetch("/api/status").then(r=>r.json()).catch(()=>null)]);me=m;status=s;if(me){sideMenu();sideAnswers()}route()})();
 </script>
 </body>
 </html>
