@@ -1,5 +1,6 @@
 {
   "mode": "block",
+  "finished": { "what": "Made an API key", "event": ["key_created"] },
   "guards": {
     "secret-scan": "block",
     "pinned-actions": "block",
