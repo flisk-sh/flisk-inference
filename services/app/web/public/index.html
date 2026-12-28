@@ -475,7 +475,7 @@ async function keysView(){
  const createBtn=h("button",{class:"btn primary",type:"submit"},"Create key");
  const newBtn=h("form",{class:"newkey-form",onsubmit:async e=>{e.preventDefault();createBtn.disabled=true;fresh.textContent="";
   try{const k=await api("/api/keys",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:nameIn.value.trim()||"default"})});nameIn.value="";window.flisk?.("key_created");
-   fresh.append(h("div",{class:"card newkey"},h("b",{},"Copy this key now: it is shown once."),codeBlock(k.key),h("p",{style:"color:var(--mut);margin:12px 0 6px;font-size:13px"},"Try it in a terminal:"),codeBlock(curl(k.key),false,"bash")));tbl(await api("/api/keys"))}
+   fresh.append(h("div",{class:"card newkey"},h("b",{},"Copy this key now: it is shown once."),codeBlock(k.key),h("p",{style:"color:var(--mut);margin:12px 0 6px;font-size:13px"},"Try it in a terminal:"),codeBlock(curl(k.key),false,"bash"),h("p",{style:"margin:12px 0 0"},h("a",{href:"?section=usage"},ZH?"运行后，在“用量”中查看":"Ran it? See it arrive in Usage"))));first?.remove();tbl(await api("/api/keys"))}
   catch(err){fresh.append(h("div",{class:"card",role:"alert",style:"border-color:var(--red);margin-bottom:14px"},T("Could not create the key: ")+err.message))}
   finally{createBtn.disabled=false}}},nameIn,createBtn);
  const tb=h("div");
@@ -483,7 +483,11 @@ async function keysView(){
   h("td",{style:"text-align:right"},h("button",{class:"btn sm danger",onclick:async()=>{if(confirm(ZH?"撤销密钥“"+k.name+"”？使用该密钥的请求将停止工作。":"Revoke key \""+k.name+"\"? Requests using it will stop working.")){await api("/api/keys/"+k.id,{method:"DELETE"});tbl(await api("/api/keys"))}}},"Revoke")));
  const tbl=list=>{tb.textContent="";tb.append(list.length?h("div",{class:"card",style:"padding:6px 10px;overflow:auto"},h("table",{},h("thead",{},h("tr",{},...["Name","Key","Created","Last used",""].map(x=>h("th",{},x)))),h("tbody",{},...list.map(row)))):h("div",{class:"card empty"},h("b",{},"No keys yet"),"Create one to start calling the model."))};
  tbl(ks);
- wrap.append(h("div",{class:"row-actions"},h("p",{style:"color:var(--mut);margin:0"},(ZH?"最多 "+fmt((cfg.limits&&cfg.limits.maxKeys)||10)+" 个有效密钥。":"Up to "+fmt((cfg.limits&&cfg.limits.maxKeys)||10)+" active keys.")),newBtn),fresh,tb,h("p",{style:"margin-top:18px"},h("a",{class:"btn sm",href:"?section=integrations"},"Code for your SDK")));return wrap}
+ // A new account gets the three steps to a first answer, with the button for the first one.
+ const first=ks.length?null:h("div",{class:"card newkey"},h("b",{},ZH?"三步得到第一个回答":"Your first answer in three steps"),
+  h("ol",{style:"margin:10px 0 14px;padding-left:20px;line-height:1.9"},...(ZH?["创建密钥。","把给出的命令粘贴到终端并运行。","在“用量”中看到这次请求。"]:["Create your key.","Paste the command we give you into a terminal and run it.","See the request arrive in Usage."]).map(x=>h("li",{},x))),
+  h("button",{class:"btn primary",type:"button",onclick:()=>newBtn.requestSubmit()},ZH?"创建我的密钥":"Create my key"));
+ wrap.append(...(first?[first]:[]),h("div",{class:"row-actions"},h("p",{style:"color:var(--mut);margin:0"},(ZH?"最多 "+fmt((cfg.limits&&cfg.limits.maxKeys)||10)+" 个有效密钥。":"Up to "+fmt((cfg.limits&&cfg.limits.maxKeys)||10)+" active keys.")),newBtn),fresh,tb,h("p",{style:"margin-top:18px"},h("a",{class:"btn sm",href:"?section=integrations"},"Code for your SDK")));return wrap}
 async function usageView(){
  const u=await api("/api/usage");
  return h("div",{},h("div",{class:"card",style:"padding:6px 10px;overflow:auto;margin-bottom:18px"},u.keys.length?h("table",{},h("thead",{},h("tr",{},h("th",{},"Key"),h("th",{class:"num"},"Requests"),h("th",{class:"num"},"Input"),h("th",{class:"num"},"Output"),h("th",{},"Last used"))),h("tbody",{},...u.keys.map(k=>h("tr",{},h("td",{},k.name+(k.revoked?T(" (revoked)"):"")),h("td",{class:"num"},fmt(k.requests)),h("td",{class:"num"},fmt(k.input)),h("td",{class:"num"},fmt(k.output)),h("td",{},ago(k.lastUsed)))))):h("div",{class:"empty"},h("b",{},"No usage yet"),"Create an API key and make a request.")),
