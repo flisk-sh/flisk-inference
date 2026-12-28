@@ -378,6 +378,7 @@ describe("free tier limits", () => {
     expect((await p.fetch(chat(b.key))).status).toBe(200);
     const over = await p.fetch(chat(a.key));
     expect(over.status).toBe(429);
+    expect(Number(over.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(((await over.json()) as { error: { message: string } }).error.message).toContain("daily limit");
     expect(upstreamCalls).toHaveLength(2);
   });
@@ -416,7 +417,9 @@ describe("free tier limits", () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("from the backup");
     const none = make({ upstream, dailyLimit: 1000 });
-    expect((await none.fetch(chat((await newKey(none, await login(none))).key))).status).toBe(429);
+    const refused = await none.fetch(chat((await newKey(none, await login(none))).key));
+    // The model's service said no and not how long to wait: a minute.
+    expect([refused.status, refused.headers.get("retry-after")]).toEqual([429, "60"]);
   });
   it("adds the sponsor link to both daily-limit errors, and to the config, only when one is set", async () => {
     const p = make({ dailyLimit: 1, sponsorUrl: "https://example.test/sponsor" });

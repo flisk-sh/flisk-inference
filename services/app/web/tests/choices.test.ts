@@ -207,6 +207,7 @@ describe("POST /v1/choices: its own daily budget", () => {
     expect((await ask(portal, key, body)).status).toBe(200);
     const over = await ask(portal, key, body);
     expect(over.status).toBe(429);
+    expect(Number(over.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(((await over.json()) as Out).error?.code).toBe("budget_exhausted");
     expect(seen.length).toBe(1);
   });

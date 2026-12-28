@@ -2,6 +2,7 @@
 // The body is the sound itself: WAV, 16 kHz, mono, 16 bit, at most 15 seconds. Only that format, so the length of what is paid for is
 // known from the size of the body before any model runs. Answer: {text, language}. The sound is not stored or logged.
 // Counted in seconds of sound, per visitor and for everybody, in the table the guest AI uses (guest.ts).
+import { IN_A_MINUTE, untilMidnight } from "./retry-after";
 import { type GuestCounter, guestVisitor } from "./guest";
 import { sttError } from "./stt";
 import type { AiBinding } from "./workers-ai";
@@ -100,13 +101,13 @@ export function createGuestSpeech(opts: GuestSpeechOptions) {
       const day = new Date(at).toISOString().slice(0, 10);
       const who = guestVisitor(opts.secret(), day, req);
       const last = (recent.get(who) ?? []).filter((t) => at - t < 60_000);
-      if (last.length >= PER_MINUTE) return sttError(429, "rate_limited", `rate limit: ${PER_MINUTE} requests per minute`);
+      if (last.length >= PER_MINUTE) return sttError(429, "rate_limited", `rate limit: ${PER_MINUTE} requests per minute`, IN_A_MINUTE);
       if (recent.size > 5000) recent.clear();
       recent.set(who, [...last, at]);
       const cost = Math.max(1, Math.ceil(seconds));
       // The visitor's own share first, so one who is over it does not use up everybody's.
-      if ((await opts.counter.take(`speech:${who}`, day, cost)).requests > opts.dailySeconds) return sttError(429, "visitor_daily_limit", "your free speech for today is used up; it resets at 00:00 UTC");
-      if ((await opts.counter.take("speech:*", day, cost)).requests > opts.totalSeconds) return sttError(429, "daily_limit", "today's free speech for everybody is used up; it resets at 00:00 UTC");
+      if ((await opts.counter.take(`speech:${who}`, day, cost)).requests > opts.dailySeconds) return sttError(429, "visitor_daily_limit", "your free speech for today is used up; it resets at 00:00 UTC", untilMidnight(at));
+      if ((await opts.counter.take("speech:*", day, cost)).requests > opts.totalSeconds) return sttError(429, "daily_limit", "today's free speech for everybody is used up; it resets at 00:00 UTC", untilMidnight(at));
 
       if (opts.fast) {
         try { return Response.json(await opts.fast(body, asked), { headers: { "cache-control": "no-store" } }); }
@@ -118,7 +119,7 @@ export function createGuestSpeech(opts: GuestSpeechOptions) {
       const also = () => { opts.counter.take("speech:*", day, cost).catch(() => {}); };
       try { out = await quickest(async () => opts.ai.run(opts.model, input), opts.tryAgainMs ?? [300, 1800], also); }
       catch (e) {
-        if (/\b4006\b|daily free allocation/i.test((e as Error)?.message ?? "")) return sttError(429, "daily_limit", "today's free speech for everybody is used up; it resets at 00:00 UTC");
+        if (/\b4006\b|daily free allocation/i.test((e as Error)?.message ?? "")) return sttError(429, "daily_limit", "today's free speech for everybody is used up; it resets at 00:00 UTC", untilMidnight(at));
         return sttError(502, "model_error", "the speech model failed; try again"); // the reason stays here
       }
       if (!out || typeof out !== "object" || typeof (out as { text?: unknown }).text !== "string") return sttError(502, "model_invalid_result", "the speech model answered without a text");

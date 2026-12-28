@@ -4,6 +4,7 @@
 // 200 {text, transcription_info: {language}, segments: [{start, end, text, no_speech_prob, avg_logprob}]}, or 4xx/5xx as
 // {error: {code, message}}. Its own budget (STT_DAILY_LIMIT, STT_PER_LOGIN_DAILY_LIMIT): it never reads or writes the chat
 // limits, the neuron budget or the day totals. Every call that reaches the model counts, even one that then fails.
+import { IN_A_MINUTE, untilMidnight } from "./retry-after";
 import type { AiBinding } from "./workers-ai";
 
 export const STT_PATHS = ["/v1/audio/transcribe", "/v1/audio/transcriptions"];
@@ -16,8 +17,8 @@ export interface SttOptions { ai: AiBinding; model: string; dailyLimit: number; 
 export interface SttStore { sttUsage(day: string, userId: string): Promise<{ total: number; mine: number }>; recordStt(userId: string, day: string): Promise<void> }
 export interface SttCaller { keyId: string; userId: string }
 
-export const sttError = (status: number, code: string, message: string) =>
-  Response.json({ error: { code, message } }, { status, headers: { "cache-control": "no-store" } });
+export const sttError = (status: number, code: string, message: string, headers: Record<string, string> = {}) =>
+  Response.json({ error: { code, message } }, { status, headers: { "cache-control": "no-store", ...headers } });
 const tooLarge = () => sttError(413, "payload_too_large", "the audio is over 1,400,000 base64 characters (about 1 MB); send a shorter clip");
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -56,7 +57,7 @@ export function createStt(opts: SttOptions) {
       if (req.method !== "POST") return sttError(405, "method_not_allowed", "use POST");
       const now = Date.now();
       const recent = (rate.get(who.keyId) ?? []).filter((t) => now - t < 60_000);
-      if (recent.length >= perMinute) return sttError(429, "rate_limited", `rate limit: ${perMinute} transcriptions a minute per key`);
+      if (recent.length >= perMinute) return sttError(429, "rate_limited", `rate limit: ${perMinute} transcriptions a minute per key`, IN_A_MINUTE);
       rate.set(who.keyId, [...recent, now]);
 
       const read = await audioFrom(req);
@@ -67,10 +68,10 @@ export function createStt(opts: SttOptions) {
       if (audio.length > STT_MAX_BASE64) return tooLarge();
       if (audio.length % 4 !== 0 || !BASE64.test(audio)) return sttError(400, "invalid_request", "audio is not valid base64 (no data: prefix, no line breaks)");
 
-      const day = new Date().toISOString().slice(0, 10);
+      const day = new Date(now).toISOString().slice(0, 10);
       const used = await store.sttUsage(day, who.userId);
-      if (used.total >= opts.dailyLimit) return sttError(429, "daily_limit", `the shared daily limit of ${opts.dailyLimit} transcriptions is used up; it resets at 00:00 UTC`);
-      if (used.mine >= opts.perLoginDailyLimit) return sttError(429, "login_daily_limit", `this account's daily limit of ${opts.perLoginDailyLimit} transcriptions is used up; it resets at 00:00 UTC`);
+      if (used.total >= opts.dailyLimit) return sttError(429, "daily_limit", `the shared daily limit of ${opts.dailyLimit} transcriptions is used up; it resets at 00:00 UTC`, untilMidnight(now));
+      if (used.mine >= opts.perLoginDailyLimit) return sttError(429, "login_daily_limit", `this account's daily limit of ${opts.perLoginDailyLimit} transcriptions is used up; it resets at 00:00 UTC`, untilMidnight(now));
       // Counted before the model runs and never deduplicated: two identical requests at once both run and both count.
       await store.recordStt(who.userId, day);
 

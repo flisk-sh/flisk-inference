@@ -171,6 +171,7 @@ describe("POST /v1/audio/transcribe: limits", () => {
     expect((await post(portal, b, T, { audio: SAMPLE })).status).toBe(200);
     const res = await post(portal, a, T, { audio: SAMPLE });
     expect(res.status).toBe(429);
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
     expect((await err(res)).error.code).toBe("daily_limit");
     expect((await post(portal, b, T, { audio: SAMPLE })).status).toBe(429);
   });

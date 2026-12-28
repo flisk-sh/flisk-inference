@@ -22,7 +22,8 @@ const object = (properties: Json, { optional = [] as string[], open = false } = 
 const gives = (description: string, schema: Json) => ({ description, content: jsonOf(schema) });
 const problem = (description: string) => gives(description, ref("Error"));
 const NO_KEY = problem("No API key, or one that does not work.");
-const TOO_MUCH = problem("Too many calls in a minute, or a daily limit is used up. Daily limits start again at 00:00 UTC.");
+const tooMuch = (description: string) => ({ ...problem(description), headers: { "Retry-After": { description: "Seconds to wait.", schema: { type: "integer" } } } });
+const TOO_MUCH = tooMuch("Too many calls in a minute, or a daily limit is used up. Daily limits start again at 00:00 UTC.");
 const LOGIN: Json = { type: "string", pattern: "^[A-Za-z0-9_.-]{1,64}$" };
 const PUBLIC: Json[] = [];
 const takes = (schema: Json, more: Json = {}) => ({ required: true, content: { ...jsonOf(schema), ...more } });
@@ -85,7 +86,7 @@ export const openapi = (origin: string) => ({
           400: problem("The body is not JSON, the model is not known, or the messages or the picture are not right."),
           401: NO_KEY,
           413: problem("The body or the picture is too large."),
-          429: problem("Too many calls in a minute, or a daily limit is used up. `person_limit_reached` means your own free part of the day."),
+          429: tooMuch("Too many calls in a minute, or a daily limit is used up. `person_limit_reached` means your own free part of the day."),
           502: problem("The model failed."),
           503: problem("No model that sees answered, or the free models are busy: try again in a minute."),
         },
@@ -171,7 +172,7 @@ export const openapi = (origin: string) => ({
           400: problem("The body, the prompt or the login is not right."),
           401: NO_KEY,
           413: problem("The body is too large."),
-          429: { ...TOO_MUCH, headers: { "Retry-After": { description: "Seconds to wait.", schema: { type: "integer" } } } },
+          429: TOO_MUCH,
           503: problem("The model failed."),
           504: problem("The model took too long."),
         },

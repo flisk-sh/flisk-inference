@@ -2,6 +2,7 @@
 // (Flisk Control, the Control panel in Flisk Browser). Same model as /v1/messages, with its own small limits and never the chat limits:
 // a share per visitor a day, a ceiling for everybody a day, and a neuron budget after which only the free backup models answer.
 // Text only and small, so it is of little use as a general free API. A web page cannot call it: a request with an Origin is refused.
+import { IN_A_MINUTE, untilMidnight } from "./retry-after";
 import { createHmac } from "node:crypto";
 import { type agentUpstream, anthropicError } from "./anthropic";
 import type { D1 } from "./d1-store";
@@ -58,14 +59,14 @@ export function createGuest(opts: GuestOptions) {
       const day = new Date(at).toISOString().slice(0, 10);
       const who = guestVisitor(opts.secret(), day, req);
       const last = (recent.get(who) ?? []).filter((t) => at - t < 60_000);
-      if (last.length >= PER_MINUTE) return anthropicError(429, `rate limit: ${PER_MINUTE} requests per minute`, "rate_limit_error");
+      if (last.length >= PER_MINUTE) return anthropicError(429, `rate limit: ${PER_MINUTE} requests per minute`, "rate_limit_error", IN_A_MINUTE);
       if (recent.size > 5000) recent.clear();
       recent.set(who, [...last, at]);
 
       // The visitor's own share first: one who is over it must not use up everybody's.
-      if ((await opts.counter.take(who, day)).requests > opts.dailyLimit) return anthropicError(429, `your daily limit of ${opts.dailyLimit} free requests is used up; it resets at 00:00 UTC`, "rate_limit_error");
+      if ((await opts.counter.take(who, day)).requests > opts.dailyLimit) return anthropicError(429, `your daily limit of ${opts.dailyLimit} free requests is used up; it resets at 00:00 UTC`, "rate_limit_error", untilMidnight(at));
       const all = await opts.counter.take("*", day);
-      if (all.requests > opts.totalLimit) return anthropicError(429, "today's free requests for everybody are used up; they reset at 00:00 UTC", "rate_limit_error");
+      if (all.requests > opts.totalLimit) return anthropicError(429, "today's free requests for everybody are used up; they reset at 00:00 UTC", "rate_limit_error", untilMidnight(at));
 
       const r = await opts.run({ ...body, max_tokens: Math.min(Number(body.max_tokens) || GUEST_MAX_TOKENS, GUEST_MAX_TOKENS) }, AbortSignal.timeout(40_000), { backupOnly: all.neurons >= opts.dailyNeurons });
       // The reason stays here: it can name a provider.
