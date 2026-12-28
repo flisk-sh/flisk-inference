@@ -474,7 +474,7 @@ async function keysView(){
  const nameIn=h("input",{type:"text",class:"keyname",placeholder:"Key name, for example ci",maxlength:"40","aria-label":"Name for the new key"});
  const createBtn=h("button",{class:"btn primary",type:"submit"},"Create key");
  const newBtn=h("form",{class:"newkey-form",onsubmit:async e=>{e.preventDefault();createBtn.disabled=true;fresh.textContent="";
-  try{const k=await api("/api/keys",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:nameIn.value.trim()||"default"})});nameIn.value="";
+  try{const k=await api("/api/keys",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:nameIn.value.trim()||"default"})});nameIn.value="";window.flisk?.("key_created");
    fresh.append(h("div",{class:"card newkey"},h("b",{},"Copy this key now: it is shown once."),codeBlock(k.key),h("p",{style:"color:var(--mut);margin:12px 0 6px;font-size:13px"},"Try it in a terminal:"),codeBlock(curl(k.key),false,"bash")));tbl(await api("/api/keys"))}
   catch(err){fresh.append(h("div",{class:"card",role:"alert",style:"border-color:var(--red);margin-bottom:14px"},T("Could not create the key: ")+err.message))}
   finally{createBtn.disabled=false}}},nameIn,createBtn);
