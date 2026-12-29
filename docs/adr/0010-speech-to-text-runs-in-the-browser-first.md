@@ -1,10 +1,10 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-29
 ---
 # 0010. Speech to text runs in the browser first
 
-The owner approved the map of voice (what works, what is missing) and "tinyasr first" on 2026-12-29. This record says how, and which repositories change.
+The owner approved the map of voice (what works, what is missing), "tinyasr first" and this record on 2026-12-29. This record says how, and which repositories change.
 
 ## In short
 
