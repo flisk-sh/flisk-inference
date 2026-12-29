@@ -139,3 +139,16 @@ describe("Flisk Platform calls inference for a person", () => {
     expect(await check(await sign("key_list"))).toBe(401);
   });
 });
+
+describe("Flisk Code in the browser calls inference for a person (flisk-sh/code ADR-189)", () => {
+  const code = () => site({ keys: { [`FS1_PUB_CODE_${KID}`]: PUBLIC } });
+
+  it("makes a key and revokes it, and does nothing else", async () => {
+    const { go } = code();
+    const made = await go("key_create", "POST", "/api/keys", { name: "Flisk Code" }, { iss: "code" });
+    expect(made.status).toBe(201);
+    expect((await go("key_list", "GET", "/api/keys", undefined, { iss: "code" })).status).toBe(401);
+    expect((await go("usage_read", "GET", "/api/usage", undefined, { iss: "code" })).status).toBe(401);
+    expect((await go("key_revoke", "DELETE", `/api/keys/${made.body.id}`, undefined, { iss: "code", why: "cleanup" })).status).toBe(200);
+  });
+});
