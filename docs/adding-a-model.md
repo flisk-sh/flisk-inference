@@ -1,6 +1,6 @@
 # Adding a model
 
-Two kinds of model. Pick the one that matches who pays.
+Chat models: pick the kind that matches who pays. For speech to text see [Adding a voice model](adding-a-voice-model.md).
 
 ## 1. A model the visitor pays for (their own provider key)
 
