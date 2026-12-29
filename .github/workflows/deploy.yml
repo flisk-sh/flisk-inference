@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   deploy:
-    uses: flisk-sh/.github/.github/workflows/deploy-worker.yml@c407d18d433081ff8364c26612abdb1d8e9bbe50 # main
+    uses: flisk-sh/.github/.github/workflows/deploy-worker.yml@531a6a6619218722774982017076ec790aafa888 # main
     with:
       url: https://inference.flisk.si
       directory: services/app/web
