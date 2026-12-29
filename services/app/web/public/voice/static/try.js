@@ -35,7 +35,7 @@ function listening(yes) {
 }
 const write = (text) => { box.value = before + (before && text ? " " : "") + text; box.scrollLeft = box.scrollWidth; };
 
-function start() {
+function talk() {
   before = box.value.trim();
   listening(true);
   told = false;
@@ -45,7 +45,7 @@ function start() {
 mic.onclick = async () => {
   await open();
   if (on) tell({ cmd: "stop" });
-  else start();
+  else talk();
 };
 // Someone who asked their browser to save data gets it at the first press instead.
 const fetchNow = () => { if (!navigator.connection?.saveData) void open().then(() => tell({ cmd: "load", lang: lang.value })); };
