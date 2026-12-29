@@ -120,6 +120,8 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
 // The session is the shared file's: cookie __Host-flisk_inference (flisk_inference over plain http), the same for both ways of signing in.
 const SESSION_DAYS = 7;
+/** /auth/github is the old address, as /auth/logout is of /auth/signout. */
+const isSignIn = (path: string) => path === "/auth/start" || path === "/auth/github";
 const auth = fliskSession({ slug: "inference", days: SESSION_DAYS, donePath: "/auth/done" });
 const GH_LOGIN = /^[A-Za-z0-9-]{1,39}$/;
 const avatarOf = (id: number | string) => `https://avatars.githubusercontent.com/u/${id}?v=4`;
@@ -175,7 +177,7 @@ export function createPortal(opts: PortalOptions) {
     }
   })();
 
-  // The sign-in state is not kept here: GitHub's callback can reach a different Worker instance than /auth/github did.
+  // The sign-in state is not kept here: GitHub's callback can reach a different Worker instance than /auth/start did.
   // It travels in a signed, short-lived cookie (oauthCookie below) that any instance can check.
   // The rate limit below is still counted per instance (see README: best-effort).
   const rate = new Map<string, number[]>();
@@ -381,21 +383,22 @@ export function createPortal(opts: PortalOptions) {
       limits: { perMinute: ratePerMinute, perDay: opts.dailyLimit ?? null, ...(opts.personLimit?.refuse ? { perPerson: opts.personLimit.perDay } : {}), maxKeys: maxActiveKeys, maxOutputTokens: opts.maxOutputTokens ?? 1024, maxBodyKb: Math.round(maxBody / 1024) } });
 
     // ---- sign-in
-    // Two ways in, one session. With `opts.login` (the hosted portal): /auth/github sends the person to login.flisk.si and /auth/done takes them back.
-    // Without it (a copy that runs on its own): /auth/github and /auth/callback talk to this copy's own GitHub OAuth app. Both end in sessionCookie().
+    // Two ways in, one session. With `opts.login` (the hosted portal): /auth/start sends the person to login.flisk.si and /auth/done takes them back.
+    // Without it (a copy that runs on its own): /auth/start and /auth/callback talk to this copy's own GitHub OAuth app. Both end in sessionCookie().
     const notListed = (login: string) => infoPage(opts.name ?? "Portal", "Private preview", `@${login} is not on the list yet. ${opts.name ?? "Portal"} is open to a few people while it is tested.`, ["Back to the site", "/"], 403);
     const listed = (login: string) => !opts.allowedLogins?.length || opts.allowedLogins.some((l) => l.toLowerCase() === login.toLowerCase());
-    if (path === "/auth/github" && opts.login) return auth.start(req, sessionEnv(), { next: "/?section=keys" });
+    if (path === "/keys") return redirect("/?section=keys");
+    if (isSignIn(path) && opts.login) return auth.start(req, sessionEnv(), { next: "/?section=keys" });
     if (path === "/auth/done" && opts.login) {
       const env = sessionEnv();
       const withState = (res: Response) => { res.headers.append("set-cookie", auth.clearState(env)); return res; };
       const { user, next } = await auth.done(req, env);
-      if (!user) return withState(infoPage(opts.name ?? "Portal", "Sign-in did not finish", "This sign-in link expired or was already used, for example after going back in the browser. Nothing was saved; try again.", ["Sign in with GitHub", "/auth/github"], 400));
+      if (!user) return withState(infoPage(opts.name ?? "Portal", "Sign-in did not finish", "This sign-in link expired or was already used, for example after going back in the browser. Nothing was saved; try again.", ["Sign in with GitHub", "/auth/start"], 400));
       if (!listed(user.login)) return withState(notListed(user.login));
       await upsertUser({ id: user.id, login: user.login });
       return auth.finish(env, user, next);
     }
-    if (path === "/auth/github") {
+    if (isSignIn(path)) {
       if (!opts.github) return json(501, { error: "GitHub OAuth is not configured (set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET)" });
       const state = randomBytes(16).toString("hex");
       const q = new URLSearchParams({ client_id: opts.github.clientId, redirect_uri: `${opts.publicUrl}/auth/callback`, state });
@@ -404,7 +407,7 @@ export function createPortal(opts: PortalOptions) {
     if (path === "/auth/callback" && !opts.login) {
       const state = url.searchParams.get("state"), code = url.searchParams.get("code");
       const expected = oauthState(req);
-      const signInFailed = (why: string) => infoPage(opts.name ?? "Portal", "Sign-in did not finish", `${why} Nothing was saved; try again.`, ["Sign in with GitHub", "/auth/github"], 400);
+      const signInFailed = (why: string) => infoPage(opts.name ?? "Portal", "Sign-in did not finish", `${why} Nothing was saved; try again.`, ["Sign in with GitHub", "/auth/start"], 400);
       if (!opts.github || !state || !code || !expected || expected !== state) return signInFailed("This sign-in link expired or was already used, for example after going back in the browser.");
       const tok = (await (await doFetch("https://github.com/login/oauth/access_token", { method: "POST", headers: { accept: "application/json", "content-type": "application/json" }, body: JSON.stringify({ client_id: opts.github.clientId, client_secret: opts.github.clientSecret, code }) })).json()) as { access_token?: string };
       if (!tok.access_token) return signInFailed("GitHub did not confirm the sign-in.");
@@ -424,7 +427,7 @@ export function createPortal(opts: PortalOptions) {
       if (!session) return json(400, { error: "dev login: gh answered with an unusable user" });
       return redirect("/?section=keys", { "set-cookie": session });
     }
-    if (path === "/auth/logout") return redirect("/", { "set-cookie": auth.signOut(sessionEnv()) });
+    if (path === "/auth/signout" || path === "/auth/logout") return redirect("/", { "set-cookie": auth.signOut(sessionEnv()) });
 
     // ---- console API (session cookie)
     if (path.startsWith("/api/")) {

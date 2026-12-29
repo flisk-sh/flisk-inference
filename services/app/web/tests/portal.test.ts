@@ -61,7 +61,7 @@ async function newKey(portal: ReturnType<typeof make>, cookie: string, name = "t
 }
 // Start the GitHub flow the way a browser does: the state is in the redirect, and the signed cookie comes back on the callback.
 async function startOauth(portal: ReturnType<typeof make>) {
-  const res = await portal.fetch(req("/auth/github"));
+  const res = await portal.fetch(req("/auth/start"));
   const state = new URL(res.headers.get("location") ?? "").searchParams.get("state") ?? "";
   const cookie = (res.headers.get("set-cookie") ?? "").split(";")[0];
   return { state, cookie };
@@ -115,9 +115,9 @@ describe("sign-in", () => {
     }
   });
   it("starts the GitHub flow only when OAuth is configured, and rejects an unknown state", async () => {
-    expect((await make().fetch(req("/auth/github"))).status).toBe(501);
+    expect((await make().fetch(req("/auth/start"))).status).toBe(501);
     const p = make({ github: { clientId: "id", clientSecret: "secret" } });
-    const start = await p.fetch(req("/auth/github"));
+    const start = await p.fetch(req("/auth/start"));
     expect(start.headers.get("location")).toContain("https://github.com/login/oauth/authorize?client_id=id");
     expect((await p.fetch(req("/auth/callback?state=nope&code=x"))).status).toBe(400);
   });
@@ -148,7 +148,7 @@ describe("sign-in", () => {
       expect((await p.fetch(req(url, { cookie }))).status).toBe(302); // and the real one still works
     });
     it("sets the state cookie HttpOnly, Lax, scoped to /auth and short-lived", async () => {
-      const res = await make({ github: gh }).fetch(req("/auth/github"));
+      const res = await make({ github: gh }).fetch(req("/auth/start"));
       const c = res.headers.get("set-cookie") ?? "";
       expect(c).toMatch(/^fi_oauth=/);
       expect(c).toContain("HttpOnly");
@@ -361,7 +361,7 @@ describe("pages for people", () => {
     expect(res.status).toBe(400);
     const html = await res.text();
     expect(html).toContain("Sign-in did not finish");
-    expect(html).toContain('href="/auth/github"');
+    expect(html).toContain('href="/auth/start"');
   });
   it("serves the share preview image", async () => {
     const p = make({ asset: (path) => new Response(path) });

@@ -28,7 +28,7 @@ const get = (base: string, path: string, cookie = "") => new Request(base + path
 
 // Press the button, then come back from login with a token, the way a browser does.
 async function signIn(portal: ReturnType<typeof make>, base: string, claims: Record<string, unknown> = {}, tokenFor = base) {
-  const start = await portal.fetch(get(base, "/auth/github"));
+  const start = await portal.fetch(get(base, "/auth/start"));
   const state = start.headers.get("set-cookie")!.split(";")[0]!;
   const back = new URL(new URL(start.headers.get("location")!).searchParams.get("return")!);
   back.searchParams.set("flisk_token", await token(tokenFor, claims));
@@ -38,7 +38,7 @@ async function signIn(portal: ReturnType<typeof make>, base: string, claims: Rec
 describe("sign-in through login.flisk.si (the hosted portal)", () => {
   const BASE = "https://portal.test";
   it("sends the person to login with a return address on this site, and a state cookie only this browser has", async () => {
-    const res = await make(BASE).fetch(get(BASE, "/auth/github"));
+    const res = await make(BASE).fetch(get(BASE, "/auth/start"));
     expect(res.status).toBe(302);
     const to = new URL(res.headers.get("location")!);
     expect(to.origin + to.pathname).toBe("https://login.flisk.si/start");
@@ -58,7 +58,7 @@ describe("sign-in through login.flisk.si (the hosted portal)", () => {
   });
   it("does not sign in without the state from this browser, with a token for another site, or with an expired one", async () => {
     const p = make(BASE);
-    const start = await p.fetch(get(BASE, "/auth/github"));
+    const start = await p.fetch(get(BASE, "/auth/start"));
     const back = new URL(new URL(start.headers.get("location")!).searchParams.get("return")!);
     back.searchParams.set("flisk_token", await token(BASE));
     expect((await p.fetch(get(BASE, back.pathname + back.search))).status).toBe(400); // another browser: no state cookie
@@ -77,10 +77,10 @@ describe("sign-in through login.flisk.si (the hosted portal)", () => {
   it("ignores the portal's own GitHub OAuth app: /auth/callback is not a way in", async () => {
     const p = make(BASE, { github: { clientId: "id", clientSecret: "secret" } });
     expect((await p.fetch(get(BASE, "/auth/callback?state=x&code=y"))).status).toBe(404);
-    expect((await p.fetch(get(BASE, "/auth/github"))).headers.get("location")).toStartWith("https://login.flisk.si/start");
+    expect((await p.fetch(get(BASE, "/auth/start"))).headers.get("location")).toStartWith("https://login.flisk.si/start");
   });
   it("signs out with the shared sign-out cookie", async () => {
-    const res = await make(BASE).fetch(get(BASE, "/auth/logout"));
+    const res = await make(BASE).fetch(get(BASE, "/auth/signout"));
     expect(res.headers.get("set-cookie")).toMatch(/^__Host-flisk_inference=; .*Max-Age=0/);
   });
   it("the old cookie is no session: people sign in once more", async () => {
@@ -95,7 +95,7 @@ describe("a copy without LOGIN_PUBLIC_KEY keeps its own GitHub sign-in, with the
   it("goes to github.com, and the session it makes is the shared file's cookie that auth.read accepts", async () => {
     const gh = (async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).includes("access_token") ? { access_token: "tok" } : ME))) as typeof fetch;
     const p = make(BASE, { login: undefined, github: { clientId: "id", clientSecret: "secret" }, fetchImpl: gh });
-    const start = await p.fetch(get(BASE, "/auth/github"));
+    const start = await p.fetch(get(BASE, "/auth/start"));
     expect(start.headers.get("location")).toStartWith("https://github.com/login/oauth/authorize");
     const state = new URL(start.headers.get("location")!).searchParams.get("state");
     const done = await p.fetch(get(BASE, `/auth/callback?state=${state}&code=c`, start.headers.get("set-cookie")!.split(";")[0]));
@@ -106,7 +106,7 @@ describe("a copy without LOGIN_PUBLIC_KEY keeps its own GitHub sign-in, with the
   it("a GitHub answer with no name still signs in: the name is the login, the picture is built from the number", async () => {
     const gh = (async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).includes("access_token") ? { access_token: "tok" } : { id: 7, login: "ada" }))) as typeof fetch;
     const p = make(BASE, { login: undefined, github: { clientId: "id", clientSecret: "secret" }, fetchImpl: gh });
-    const start = await p.fetch(get(BASE, "/auth/github"));
+    const start = await p.fetch(get(BASE, "/auth/start"));
     const state = new URL(start.headers.get("location")!).searchParams.get("state");
     const done = await p.fetch(get(BASE, `/auth/callback?state=${state}&code=c`, start.headers.get("set-cookie")!.split(";")[0]));
     const cookie = done.headers.getSetCookie().find((c) => c.startsWith("flisk_inference="))!.split(";")[0];
