@@ -15,6 +15,8 @@ let worker = null;
 let broken = false; // tinyasr failed on this device: not tried again on this page
 let now = null; // the recording
 let runs = 0;
+/** Is this still the recording? Another one, or a cancel, may have come while something was awaited. */
+const isNow = (me) => now === me;
 const send = (o) => { if (app) parent.postMessage({ from: FROM, ...o }, app); };
 
 const short = (lang) => String(lang || navigator.language || "en").toLowerCase().split(/[-_]/)[0].slice(0, 3);
@@ -65,7 +67,7 @@ async function start(m) {
   const me = now = { run: ++runs, id: String(m.id ?? "").slice(0, 40), lang: short(m.lang), sound: [], n: 0, lastLoud: 0, spoke: 0, quiet: 0, levels: [], over: false, device: false, autoStop: m.autoStop !== false };
   try {
     me.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    if (now !== me) return close(me);
+    if (!isNow(me)) return close(me);
     me.ctx = new AudioContext();
     if (me.ctx.state === "suspended") {
       // A browser may want a touch on this very frame before it lets it listen. Then the app shows the frame, which is one button.
@@ -77,18 +79,18 @@ async function start(m) {
       }
     }
     await me.ctx.audioWorklet.addModule("/voice/static/pcm.js");
-    if (now !== me) return close(me);
+    if (!isNow(me)) return close(me);
     const node = new AudioWorkletNode(me.ctx, "pcm");
     node.port.onmessage = ({ data }) => heard(me, data);
     me.ctx.createMediaStreamSource(me.stream).connect(node);
   } catch (e) {
     close(me);
-    if (now === me) now = null;
+    if (isNow(me)) now = null;
     const code = e?.name === "NotAllowedError" ? "blocked" : e?.name === "NotFoundError" ? "no_microphone" : "failed";
     return send({ id: me.id, ev: "error", code });
   }
   const local = await here(me.lang);
-  if (now !== me) return;
+  if (!isNow(me)) return;
   if (local) {
     engine().postMessage({ type: "start", lang: me.lang, run: me.run });
     for (const x of me.sound) worker?.postMessage({ type: "audio", x });
@@ -99,7 +101,7 @@ async function start(m) {
 }
 
 function heard(me, x) {
-  if (now !== me || me.over) return;
+  if (!isNow(me) || me.over) return;
   me.sound.push(x);
   me.n += x.length;
   if (me.device) worker?.postMessage({ type: "audio", x });
@@ -123,7 +125,7 @@ function stop() {
   if (ready) finish(me);
 }
 function finish(me) {
-  if (now !== me || me.ended) return;
+  if (!isNow(me) || me.ended) return;
   me.ended = true;
   if (!me.device && me.spoke <= 0.2) return done(me, ""); // nobody spoke: do not pay for it
   send({ id: me.id, ev: "writing" });
@@ -131,7 +133,7 @@ function finish(me) {
   else void byServer(me);
 }
 function cancel() { const me = now; now = null; if (me) { close(me); if (me.device) worker?.postMessage({ type: "finish" }); } }
-function done(me, text) { if (now !== me) return; now = null; send({ id: me.id, ev: "final", text }); }
+function done(me, text) { if (!isNow(me)) return; now = null; send({ id: me.id, ev: "final", text }); }
 
 /** Cuts long sound at the quietest place in the last three seconds before the limit, not in the middle of a word. */
 function clips(all) {
@@ -172,7 +174,7 @@ async function byServer(me) {
     }
     done(me, said.join(" "));
   } catch (e) {
-    if (now !== me) return;
+    if (!isNow(me)) return;
     now = null;
     // Words from the first clips are worth keeping when a later one fails.
     if (said.length) send({ id: me.id, ev: "final", text: said.join(" "), cut: true });
@@ -190,5 +192,3 @@ addEventListener("message", (e) => {
   else if (m.cmd === "cancel") cancel();
 });
 addEventListener("pagehide", cancel);
-// Says that it can take messages. It holds nothing about the person, so it may go to whatever page is around it.
-if (parent !== window) parent.postMessage({ from: FROM, ev: "here" }, "*");

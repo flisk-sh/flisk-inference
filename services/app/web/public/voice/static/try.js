@@ -19,9 +19,9 @@ function open() {
     frame.src = "/voice/frame";
     addEventListener("message", (e) => {
       if (e.source !== frame.contentWindow || e.origin !== location.origin || e.data?.from !== FROM) return;
-      if (e.data.ev === "here") ok();
-      else hear(e.data);
+      hear(e.data);
     });
+    frame.onload = ok; // its script has run then, so it can take messages
     $("frame").append(frame);
   });
   return ready;

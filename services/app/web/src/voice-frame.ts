@@ -8,8 +8,9 @@
 //                  { cmd: "start", id, lang, download, autoStop }   download: true lets it fetch the language pack for next time
 //                  { cmd: "stop" }     the person is done: the words follow
 //                  { cmd: "cancel" }   no words, please
-//   frame -> app   { from: "flisk-voice", ev: "here" }                       it can take messages
-//                  { ..., ev: "ready", lang, device, download }              device: the pack is here. download: its size in bytes, 0: there is none
+//   The app sends its first message after the load event of the <iframe>.
+//
+//   frame -> app   { from: "flisk-voice", ev: "ready", lang, device, download }   device: the pack is here. download: its size in bytes, 0: there is none
 //                  { ..., id, ev: "listening", where: "device" | "server" }  "server": the sound goes to us after the person stops
 //                  { ..., id, ev: "tap" }                                    the browser wants a touch: show the frame, all of it is one button
 //                  { ..., id, ev: "partial", text }                          everything heard so far (device only)
