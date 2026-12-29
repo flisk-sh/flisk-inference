@@ -11,6 +11,9 @@ export const CALLERS = {
   // The sign-in of an app on the person's own computer, such as Flisk Code (ADR 0156). It makes one key when the person allowed the app, and
   // revokes that key when the connection ends. It never lists keys or reads usage. "cleanup": the connection ended.
   connectors: { actions: ["key_create", "key_revoke"], why: ["person", "cleanup"] },
+  // Flisk Code in the browser (flisk-sh/code ADR-189). It makes one key when a signed-in person's cloud computer starts, so their first
+  // message works, and revokes it when they delete the computer. It never lists keys or reads usage.
+  code: { actions: ["key_create", "key_revoke"], why: ["person", "cleanup"] },
   // Flisk Search writes an answer with sources for the person whose key called it (ADR 0172). It is one of that person's free chat requests, on
   // the chat model only. It never runs on the person's own AI provider, and sees no key and no usage.
   search: { actions: ["answer"], why: ["person"] },
