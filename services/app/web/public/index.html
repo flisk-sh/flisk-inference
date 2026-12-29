@@ -445,12 +445,12 @@ function shell(section,title,body){
   h("aside",{},h("a",{class:"brand",href:HOME,html:"<span>Inference</span>"}),
    h("nav",{class:"nav"},...NAV.map(([k,l,i])=>h("a",{href:"?section="+k,class:section===k?"on":"","aria-current":section===k?"page":null,html:SVG[i]+"<span>"+T(l)+"</span>"}))),
    h("div",{class:"foot"},h("div",{class:"who"},me&&me.avatar?h("img",{src:me.avatar,alt:"",width:30,height:30}):h("div",{class:"avatar"}),whoSpan(me)),
-    h("div",{style:"display:flex;gap:8px;align-items:center"},...tools(),me?h("a",{class:"btn sm",href:"/auth/logout"},"Sign out"):null))),
+    h("div",{style:"display:flex;gap:8px;align-items:center"},...tools(),me?h("a",{class:"btn sm",href:"/auth/signout"},"Sign out"):null))),
   h("main",{id:"main"},h("header",{},h("h1",{},title,cfg.beta?h("span",{class:"tag assess",style:"margin-left:10px;vertical-align:middle"},"Free tier"):null),h("span",{class:"pill"},h("i",{class:"dot "+(status?(status.ok?"ok":"bad"):"")}),status?(status.ok?"Model online":"Model offline"):"…"),h("span",{class:"tools"},...tools())),h("div",{class:"content"},body)))}
 function betaNote(){return h("div",{class:"card",style:"border-color:var(--amber);margin-bottom:18px"},h("b",{},"Free tier"),h("p",{style:"color:var(--mut);margin:4px 0 0"},"Free, with no card. Usage is shared by everyone, and keys may be reset."))}
 function loginView(){
  const b=h("div",{class:"login-card"},h("div",{class:"card"},h("h2",{style:"font-size:22px;margin-bottom:8px"},"Sign in"),h("p",{style:"color:var(--mut)"},"Use your GitHub account to create API keys and see your usage. We only read your public login."),h("div",{class:"cta",id:"lb"})));
- const lb=$("#lb",b);if(cfg.oauth)lb.append(h("a",{class:"btn primary",href:"/auth/github"},"Sign in with GitHub"));if(cfg.dev)lb.append(h("a",{class:"btn",href:"/auth/dev"},"Local gh login (dev)"));
+ const lb=$("#lb",b);if(cfg.oauth)lb.append(h("a",{class:"btn primary",href:"/auth/start"},"Sign in with GitHub"));if(cfg.dev)lb.append(h("a",{class:"btn",href:"/auth/dev"},"Local gh login (dev)"));
  if(!cfg.oauth&&!cfg.dev)lb.append(h("p",{style:"color:var(--faint)"},"Sign-in is not configured on this server."));
  b.append(h("p",{style:"text-align:center;margin-top:16px"},h("a",{href:HOME,style:"color:var(--mut)"},"← Back to the site")));return b}
 async function overview(){

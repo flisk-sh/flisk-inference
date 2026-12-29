@@ -78,7 +78,7 @@ async function load(){
   var r=await api("GET");
   if(r.status===401){
     app.textContent="";app.appendChild(el("p","note","Sign in once to choose which model answers your calls."));
-    var a=el("a","b","Sign in with GitHub");a.href="/auth/github";a.target="_blank";a.rel="noopener";app.appendChild(a);app.appendChild(el("p","note","Then come back to this page."));
+    var a=el("a","b","Sign in with GitHub");a.href="/auth/start";a.target="_blank";a.rel="noopener";app.appendChild(a);app.appendChild(el("p","note","Then come back to this page."));
     window.addEventListener("focus",function f(){window.removeEventListener("focus",f);load()});return;
   }
   cfg=r.body;

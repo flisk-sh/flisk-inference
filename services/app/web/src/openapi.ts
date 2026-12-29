@@ -235,7 +235,7 @@ export const openapi = (origin: string) => ({
     },
   },
   components: {
-    securitySchemes: { key: { type: "http", scheme: "bearer", description: `Make a key at ${origin}/?section=keys and keep it on your server.` } },
+    securitySchemes: { key: { type: "http", scheme: "bearer", description: `Make a key at ${origin}/keys and keep it on your server.` } },
     schemas: {
       ChatCompletion: object({
         id: { type: "string" },
