@@ -61,7 +61,7 @@ We did not try: phones, Safari, Firefox, other languages, noise, slow networks, 
 3. **The words are typed for the person, not sent.** They can correct them, then press Enter.
 4. **Nothing is downloaded before the mic is pressed.** The first press says how large the download is. While it loads, and where tinyasr cannot run, the backup answers. The mic says which of the two is listening, because with the backup the sound leaves the device.
 5. **The backup is the existing `POST /v1/guest/transcribe`.** It refuses web pages today. It will accept one origin, its own, because the frame lives there. Web visitors get their own daily counter, so they cannot use up what Control and Browser need. Proposed: 900 seconds a day for everybody. This is a guess.
-6. **The model files come from R2**, copied from one pinned tinyasr commit and checked by SHA-256. They are larger than the 25 MiB that Cloudflare takes for one static file, and we do not load them from GitHub or Hugging Face in a visitor's browser.
+6. **The model files are static files of this site**, fetched from one pinned tinyasr commit before each deploy, checked by SHA-256 and cut into parts, because Cloudflare takes at most 25 MiB for one file. A visitor's browser does not load them from GitHub or Hugging Face. (Changed while building, on 2026-12-29: this said R2. Static files need no new storage and no new rights for the deploy token.) The first 8 packs cover 27 languages.
 7. **The language** is the page's language first, and the person can change it. tinyasr's language detection (4 MB more) comes later, if people need it.
 
 ## Which repositories change
@@ -107,5 +107,4 @@ Each step ships alone. Step 3 starts only when step 1 works on a real iPhone and
 ## Still open
 
 - Speed and memory on older phones. If a phone is too weak, it uses the backup.
-- Whether the deploy token may write to R2. If not, `flisk-sh/secrets` changes first.
 - Accuracy next to Whisper, measured on the same recordings in English, Ukrainian and Slovenian before step 3.

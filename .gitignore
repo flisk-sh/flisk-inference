@@ -14,3 +14,5 @@ data/
 .wrangler/
 # Local secrets that `wrangler dev` reads (SESSION_SECRET, GITHUB_CLIENT_SECRET)
 .dev.vars*
+# tinyasr, fetched by services/app/web/scripts/voice-files.mjs
+services/app/web/public/voice/tinyasr/

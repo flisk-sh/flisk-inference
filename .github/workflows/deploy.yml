@@ -24,6 +24,11 @@ jobs:
       directory: services/app/web
       # Only what this deploys; the bridge and the root checks run in CI.
       test: cd services/app/web && bun test
+      # The speech model of the voice frame is not in git (docs/adr/0010).
+      build: node services/app/web/scripts/voice-files.mjs
+      checks: |
+        / 200
+        /voice/frame 200 flisk-voice
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

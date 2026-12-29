@@ -1,4 +1,5 @@
 // Speech to text without a key: POST /v1/guest/transcribe, for Flisk Control (the Mac app and the panel in Flisk Browser).
+// One web page may call it too: our own voice frame (voice-frame.ts), as the backup of tinyasr. It has its own ceiling for everybody.
 // The body is the sound itself: WAV, 16 kHz, mono, 16 bit, at most 15 seconds. Only that format, so the length of what is paid for is
 // known from the size of the body before any model runs. Answer: {text, language}. The sound is not stored or logged.
 // Counted in seconds of sound, per visitor and for everybody, in the table the guest AI uses (guest.ts).
@@ -15,6 +16,8 @@ const PER_MINUTE = 60; // a spoken request asks a few times, so the words show w
 
 export interface GuestSpeechOptions {
   ai: AiBinding; model: string; counter: GuestCounter; secret: () => string;
+  /** The one web page that may ask, by its origin, and the seconds all its visitors share a day. Missing or 0: no web page may. */
+  page?: { origin: string; totalSeconds: number };
   dailySeconds: number; totalSeconds: number; tryAgainMs?: number[]; fast?: ReturnType<typeof groqSpeech>; now?: () => number;
 }
 
@@ -87,7 +90,9 @@ export function createGuestSpeech(opts: GuestSpeechOptions) {
   return {
     async handle(req: Request): Promise<Response> {
       if (req.method !== "POST") return sttError(405, "method_not_allowed", "use POST");
-      if (req.headers.get("origin")) return sttError(403, "not_for_web_pages", "this is for Flisk apps, not for web pages; get a free key at https://inference.flisk.si");
+      const origin = req.headers.get("origin");
+      const page = origin && opts.page && opts.page.totalSeconds > 0 && origin === opts.page.origin ? opts.page : undefined;
+      if (origin && !page) return sttError(403, "not_for_web_pages", "this is for Flisk apps, not for web pages; get a free key at https://inference.flisk.si");
       const max = HEADER + GUEST_SPEECH_MAX_SECONDS * RATE * 2;
       if (Number(req.headers.get("content-length") ?? 0) > max) return sttError(413, "payload_too_large", `at most ${GUEST_SPEECH_MAX_SECONDS} seconds of sound`);
       const body = new Uint8Array(await req.arrayBuffer());
@@ -107,16 +112,17 @@ export function createGuestSpeech(opts: GuestSpeechOptions) {
       const cost = Math.max(1, Math.ceil(seconds));
       // The visitor's own share first, so one who is over it does not use up everybody's.
       if ((await opts.counter.take(`speech:${who}`, day, cost)).requests > opts.dailySeconds) return sttError(429, "visitor_daily_limit", "your free speech for today is used up; it resets at 00:00 UTC", untilMidnight(at));
-      if ((await opts.counter.take("speech:*", day, cost)).requests > opts.totalSeconds) return sttError(429, "daily_limit", "today's free speech for everybody is used up; it resets at 00:00 UTC", untilMidnight(at));
+      const everybody = page ? "speech:web" : "speech:*"; // web visitors cannot use up what Control needs
+      if ((await opts.counter.take(everybody, day, cost)).requests > (page?.totalSeconds ?? opts.totalSeconds)) return sttError(429, "daily_limit", "today's free speech for everybody is used up; it resets at 00:00 UTC", untilMidnight(at));
 
       if (opts.fast) {
         try { return Response.json(await opts.fast(body, asked), { headers: { "cache-control": "no-store" } }); }
         catch { /* busy, slow or over its limit: Workers AI answers instead */ }
       }
       let out: unknown;
-      const input = { audio: base64(body), ...HOW, ...(asked ? { language: asked } : {}) };
+      const input = { audio: base64(body), ...(page ? { vad_filter: true } : HOW), ...(asked ? { language: asked } : {}) };
       // Another try costs the account too, so it counts for everybody's seconds, but not for the visitor's.
-      const also = () => { opts.counter.take("speech:*", day, cost).catch(() => {}); };
+      const also = () => { opts.counter.take(everybody, day, cost).catch(() => {}); };
       try { out = await quickest(async () => opts.ai.run(opts.model, input), opts.tryAgainMs ?? [300, 1800], also); }
       catch (e) {
         if (/\b4006\b|daily free allocation/i.test((e as Error)?.message ?? "")) return sttError(429, "daily_limit", "today's free speech for everybody is used up; it resets at 00:00 UTC", untilMidnight(at));

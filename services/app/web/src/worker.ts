@@ -20,6 +20,7 @@ import { openapiResponse } from "./openapi";
 import { createPortal } from "./portal";
 import { personRoutes } from "./person";
 import { servicePerson } from "./service-callers";
+import { voiceFrameResponse, voiceTryResponse } from "./voice-frame";
 import { withSecurityHeaders } from "./security-headers";
 import { callEvents, PERSON_LIMIT_HEADER, sendTrace, type TraceEnv } from "./trace";
 import { type AiBinding, parseModelfile, workersAiProbe, workersAiUpstream } from "./workers-ai";
@@ -32,7 +33,7 @@ interface Env {
   GITHUB_CLIENT_ID?: string; GITHUB_CLIENT_SECRET?: string; SESSION_SECRET: string;
   LOGIN_PUBLIC_KEY?: string; LOGIN_ORIGIN?: string; // set: people sign in through login.flisk.si (src/flisk-session.js); the GITHUB_* pair is then not used
   AGENT_MODEL?: string; AGENT_BASE_MODEL?: string; AGENT_DAILY_LIMIT?: string; OPENROUTER_API_KEY?: string; AGENT_FALLBACK_MODEL?: string; BACKUP_DAILY_LIMIT?: string; // POST /v1/messages (Anthropic format)
-  GUEST_DAILY_LIMIT?: string; GUEST_DAILY_REQUESTS?: string; GUEST_DAILY_NEURONS?: string; GUEST_SPEECH_DAILY_SECONDS?: string; GUEST_SPEECH_TOTAL_SECONDS?: string; // POST /v1/guest/messages, no key (guest.ts). GUEST_DAILY_REQUESTS unset or 0: off
+  GUEST_DAILY_LIMIT?: string; GUEST_DAILY_REQUESTS?: string; GUEST_DAILY_NEURONS?: string; GUEST_SPEECH_DAILY_SECONDS?: string; GUEST_SPEECH_TOTAL_SECONDS?: string; WEB_SPEECH_TOTAL_SECONDS?: string; // POST /v1/guest/messages, no key (guest.ts). GUEST_DAILY_REQUESTS unset or 0: off
   OPENAI_API_KEY?: string; OPENAI_MODEL?: string; OPENAI_DAILY_LIMIT?: string; // overflow on OpenAI when the free allowance is used up
   IMAGE_BASE_MODEL?: string; IMAGE_PER_LOGIN_DAILY_LIMIT?: string; IMAGE_DAILY_LIMIT?: string; // POST /v1/images/generate (FLUX.1 schnell), see images.ts
   OMNIROUTE_API_KEY?: string; OMNIROUTE_BASE_URL?: string; OMNIROUTE_MODEL?: string; OMNIROUTE_DAILY_LIMIT?: string; // or on an OmniRoute gateway (wins over OpenAI)
@@ -99,6 +100,9 @@ function handle(req: Request, env: Env): Promise<Response> {
     if (req.method === "GET" && new URL(req.url).pathname === "/v1/browser-models") return Promise.resolve(browserModelsResponse());
     // The page those models run in, for another *.flisk.si site to put in an iframe (see browser-runner.ts).
     if (req.method === "GET" && new URL(req.url).pathname === "/browser-model") return Promise.resolve(runnerResponse());
+    // Voice: the page that listens, for another *.flisk.si site to put in an iframe, and a page to try it on (voice-frame.ts).
+    if (req.method === "GET" && new URL(req.url).pathname === "/voice/frame") return Promise.resolve(voiceFrameResponse());
+    if (req.method === "GET" && new URL(req.url).pathname === "/voice") return Promise.resolve(voiceTryResponse());
     // AI logins (ai-logins.ts): the model rows one person may use, and the page that talks to the program on their computer.
     if (req.method === "GET" && new URL(req.url).pathname === "/v1/ai-logins") return Promise.resolve(aiLoginsResponse(req, env.AI_LOGIN_OWNERS));
     if (req.method === "GET" && new URL(req.url).pathname === "/ai-login") return Promise.resolve(loginRunnerResponse());
@@ -154,7 +158,7 @@ function handle(req: Request, env: Env): Promise<Response> {
       guest: agentRun && Number(env.GUEST_DAILY_REQUESTS) > 0 ? createGuest({ run: agentRun, counter: d1GuestCounter(env.DB), secret: () => env.SESSION_SECRET, dailyLimit: Number(env.GUEST_DAILY_LIMIT) || 40, totalLimit: Number(env.GUEST_DAILY_REQUESTS),
         dailyNeurons: Number(env.GUEST_DAILY_NEURONS) || 2000, perInputToken: guestIn, perOutputToken: guestOut }) : undefined,
       guestSpeech: Number(env.GUEST_SPEECH_TOTAL_SECONDS) > 0 ? createGuestSpeech({ ai: env.AI, model: env.STT_BASE_MODEL || "@cf/openai/whisper-large-v3-turbo", counter: d1GuestCounter(env.DB), secret: () => env.SESSION_SECRET,
-        dailySeconds: Number(env.GUEST_SPEECH_DAILY_SECONDS) || 300, totalSeconds: Number(env.GUEST_SPEECH_TOTAL_SECONDS), fast: env.GROQ_API_KEY ? groqSpeech(env.GROQ_API_KEY) : undefined }) : undefined,
+        dailySeconds: Number(env.GUEST_SPEECH_DAILY_SECONDS) || 300, totalSeconds: Number(env.GUEST_SPEECH_TOTAL_SECONDS), page: { origin: new URL(env.PUBLIC_URL).origin, totalSeconds: Number(env.WEB_SPEECH_TOTAL_SECONDS) || 0 }, fast: env.GROQ_API_KEY ? groqSpeech(env.GROQ_API_KEY) : undefined }) : undefined,
       images: imageOptions(env),
       // Speech to text (stt.ts): Whisper on Workers AI. Defaults are placeholders that need a decision (see wrangler.toml).
       stt: createStt({ ai: env.AI, model: env.STT_BASE_MODEL || "@cf/openai/whisper-large-v3-turbo", dailyLimit: Number(env.STT_DAILY_LIMIT) || 200, perLoginDailyLimit: Number(env.STT_PER_LOGIN_DAILY_LIMIT) || 20 }),

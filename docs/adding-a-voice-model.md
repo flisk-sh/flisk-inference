@@ -48,14 +48,28 @@ Today: Whisper (`@cf/openai/whisper-large-v3-turbo`), behind two routes. All pat
 
 ## 2. A model in the browser
 
-This part describes [ADR 0010](adr/0010-speech-to-text-runs-in-the-browser-first.md), which is **not built yet**. The pull request that builds `/voice/frame` replaces this part with the real file names.
+Today: tinyasr ([ADR 0010](adr/0010-speech-to-text-runs-in-the-browser-first.md)). A Flisk page puts `/voice/frame` in a frame and gets words back.
 
-1. Pin one commit of the project. Write its licence next to the files.
-2. Copy the model files to our own storage and check their SHA-256. A visitor's browser never loads them from another company.
-3. Load them only after the mic is pressed, and say the size first.
-4. Keep the messages between the frame and the page the same, so no site has to change.
-5. Try it with a real voice on an iPhone, an Android phone, and Chrome, Safari and Firefox on a computer.
-6. Compare it with Whisper on the same recordings, in English, Ukrainian and Slovenian at least. Write the numbers in the pull request.
+| File (under `services/app/web`) | What it does |
+| --- | --- |
+| `src/voice-files.json` | the pinned commit, every file with its size and SHA-256, and the pack for each language |
+| `scripts/voice-files.mjs` | fetches those files before a deploy; they are not in git |
+| `public/voice/static/engine.js` | runs the model. The only file that knows tinyasr |
+| `public/voice/static/frame.js` | the microphone, the messages, and the backup |
+| `src/voice-frame.ts` | the page, who may frame it, and the list of messages |
+
+**Another language of tinyasr:** add its file to `files` and its languages to `languages` in `src/voice-files.json`, and its name to `NAMES` in `src/voice-frame.ts`.
+
+**A newer tinyasr:** change `commit`, and the size and SHA-256 of every file.
+
+**Another model:** write its licence next to its files, and change `engine.js` only. It takes `load`, `start`, `audio` and `finish`, and answers `loading`, `loaded`, `words` and `failed`. Then no site has to change.
+
+In every case:
+
+1. Files load only after the mic is pressed and the person agreed to the size. They come from our site, never from another company.
+2. Run `bun test`, then `scripts/voice-check.mjs` with a real recording. It says how at the top.
+3. Try it with a real voice at `/voice` on an iPhone and an Android phone, and in Safari and Firefox on a computer.
+4. Compare it with Whisper on the same recordings, in English, Ukrainian and Slovenian at least. Write the numbers in the pull request.
 
 ## Do not
 

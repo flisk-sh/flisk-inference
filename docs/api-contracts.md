@@ -290,9 +290,10 @@ must work when first opened, such as Flisk Control and Flisk Browser. A web page
 16 bit, at most 15 seconds. The answer is `{"text": "Scroll down.", "language": "en"}`; `text` is empty when nobody spoke.
 `?language=en` (two letters) skips guessing the language.
 
-- The sound is not stored or logged. A request with an `Origin` header is refused.
+- The sound is not stored or logged. A request with an `Origin` header is refused, except from this site's own voice page (below).
 - Counted in seconds of sound per UTC day, rounded up for each request: `GUEST_SPEECH_DAILY_SECONDS` for one visitor (2400) and
-  `GUEST_SPEECH_TOTAL_SECONDS` for everybody (3600; `"0"` turns the route off). A second costs about 0.8 neurons.
+  `GUEST_SPEECH_TOTAL_SECONDS` for everybody (3600; `"0"` turns the route off). Visitors of the voice page share
+  `WEB_SPEECH_TOTAL_SECONDS` (900) instead of the 3600. A second costs about 0.8 neurons.
 - When the model is slow or fails, it is asked again, up to three times in all. That counts for everybody, not for the visitor.
 - With the optional secret `GROQ_API_KEY`, the sound goes to Whisper on Groq first, and to Workers AI when Groq is busy or slow.
 
@@ -303,3 +304,9 @@ must work when first opened, such as Flisk Control and Flisk Browser. A web page
 | 413 | `payload_too_large` |
 | 429 | `rate_limited` (60 a minute), `visitor_daily_limit` or `daily_limit` |
 | 502 | `model_error` or `model_invalid_result` |
+
+## Voice frame (for Flisk's web pages)
+
+`https://inference.flisk.si/voice/frame` is a page to put in an `<iframe>`. It listens and answers with words by `postMessage`, never with
+sound. Only `*.flisk.si` and `localhost` may frame it. All messages, and the headers the page around it needs, are at the top of
+`services/app/web/src/voice-frame.ts`. Try it at [inference.flisk.si/voice](https://inference.flisk.si/voice).
