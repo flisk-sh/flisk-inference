@@ -12,6 +12,7 @@ const PATIENCE = 8; // seconds to wait for a first word
 
 let app = ""; // the origin that talks to us
 let worker = null;
+const loaded = new Set(); // the pack that the engine holds
 let broken = false; // tinyasr failed on this device: not tried again on this page
 let now = null; // the recording
 let runs = 0;
@@ -26,9 +27,10 @@ const canRun = () => !broken && typeof WebAssembly === "object" && typeof Decomp
 async function here(lang) {
   const name = packOf(lang);
   if (!name || !canRun()) return false;
+  if (loaded.has(name)) return true;
   try {
-    const cache = await caches.open(`flisk-voice-${list.commit}`), parts = Math.ceil(list.files[name].bytes / list.partBytes);
-    for (let i = 0; i < parts; i++) if (!(await cache.match(`/voice/tinyasr/${list.commit}/${name}.${i}`))) return false;
+    const cache = await caches.open(`flisk-voice-${list.path}`), parts = Math.ceil(list.files[name].bytes / list.partBytes);
+    for (let i = 0; i < parts; i++) if (!(await cache.match(`/voice/tinyasr/${list.path}/${name}.${i}`))) return false;
     return true;
   } catch { return false; }
 }
@@ -45,13 +47,14 @@ function engine() {
     broken = !net;
     worker?.terminate();
     worker = null;
+    loaded.clear();
     if (now?.device) { now.device = false; send({ id: now.id, ev: "listening", where: "server" }); if (now.over) void byServer(now); }
     else send({ ev: "kept", ok: false, net: !!net });
   };
   worker.onerror = (e) => { e.preventDefault?.(); fail(); };
   worker.onmessage = ({ data: m }) => {
     if (m.type === "loading") send({ ev: "loading", got: m.got, total: m.total });
-    else if (m.type === "loaded") send({ ev: "kept", ok: true });
+    else if (m.type === "loaded") { loaded.clear(); loaded.add(m.pack); takeOver(m.pack); send({ ev: "kept", ok: true }); }
     else if (m.type === "not_loaded") send({ ev: "kept", ok: false, net: true }); // only the download: a recording in another language goes on
     else if (m.type === "failed") { console.warn("tinyasr:", m.why); fail(m.net); }
     else if (m.type === "words" && now?.device && m.run === now.run) {
@@ -60,6 +63,23 @@ function engine() {
     }
   };
   return worker;
+}
+
+/** Gives the recording to the engine, with what was heard so far. */
+function toDevice(me) {
+  engine().postMessage({ type: "start", lang: me.lang, run: me.run });
+  for (const x of me.sound) worker.postMessage({ type: "audio", x });
+  me.device = true;
+}
+/** The pack came while the person talks: from here on this device writes, and nothing is sent. */
+function takeOver(pack) {
+  if (!now?.live || now.over || now.device || packOf(now.lang) !== pack) return;
+  toDevice(now);
+  send({ id: now.id, ev: "listening", where: "device" });
+}
+/** Fetches the pack of a language, or takes it from this browser's store, so that it is ready before the person talks. */
+function load(lang) {
+  if (packOf(lang) && canRun() && !loaded.has(packOf(lang))) engine().postMessage({ type: "load", lang });
 }
 
 async function start(m) {
@@ -91,11 +111,9 @@ async function start(m) {
   }
   const local = await here(me.lang);
   if (!isNow(me)) return;
-  if (local) {
-    engine().postMessage({ type: "start", lang: me.lang, run: me.run });
-    for (const x of me.sound) worker?.postMessage({ type: "audio", x });
-    me.device = !!worker;
-  } else if (m.download === true && packOf(me.lang) && canRun()) engine().postMessage({ type: "load", lang: me.lang }); // for next time
+  if (local || loaded.has(packOf(me.lang))) toDevice(me);
+  else if (m.download === true) load(me.lang);
+  me.live = true;
   send({ id: me.id, ev: "listening", where: me.device ? "device" : "server" });
   if (me.over) { close(me); finish(me); } // stopped while the microphone was still opening
 }
@@ -187,6 +205,7 @@ addEventListener("message", (e) => {
   app = e.origin;
   const m = e.data || {};
   if (m.cmd === "status") void status(m.lang);
+  else if (m.cmd === "load") load(short(m.lang));
   else if (m.cmd === "start") void start(m);
   else if (m.cmd === "stop") stop();
   else if (m.cmd === "cancel") cancel();

@@ -5,13 +5,15 @@
 //   Permissions-Policy: microphone=(self "https://inference.flisk.si")
 //
 //   app -> frame   { cmd: "status", lang }
+//                  { cmd: "load", lang }   fetch the language pack now, or take it from the store: before the person talks
 //                  { cmd: "start", id, lang, download, autoStop }   download: true lets it fetch the language pack for next time
 //                  { cmd: "stop" }     the person is done: the words follow
 //                  { cmd: "cancel" }   no words, please
 //   The app sends its first message after the load event of the <iframe>.
 //
 //   frame -> app   { from: "flisk-voice", ev: "ready", lang, device, download }   device: the pack is here. download: its size in bytes, 0: there is none
-//                  { ..., id, ev: "listening", where: "device" | "server" }  "server": the sound goes to us after the person stops
+//                  { ..., id, ev: "listening", where: "device" | "server" }  "server": the sound goes to us after the person stops. It can come again
+//                                                                            with "device", when the pack came while the person talks
 //                  { ..., id, ev: "tap" }                                    the browser wants a touch: show the frame, all of it is one button
 //                  { ..., id, ev: "partial", text }                          everything heard so far (device only)
 //                  { ..., id, ev: "writing" }                                it stopped listening
@@ -28,7 +30,7 @@ export const VOICE_FRAME_CSP =
   "frame-ancestors https://*.flisk.si http://localhost:* http://127.0.0.1:*";
 
 /** What the scripts need to know of voice-files.json: no checksums. */
-const list = { commit: files.commit, partBytes: files.partBytes, languages: files.languages, files: Object.fromEntries(Object.entries(files.files).map(([name, f]) => [name, { bytes: f.bytes }])) };
+const list = { path: files.path, partBytes: files.partBytes, languages: files.languages, files: Object.fromEntries(Object.entries(files.files).map(([name, f]) => [name, { bytes: f.bytes }])) };
 
 export const voiceFrameHtml = (): string => `<!doctype html><html lang="en"><meta charset="utf-8"><title>Flisk voice</title><meta name="robots" content="noindex">
 <style>html,body{margin:0;height:100%}button{width:100%;height:100%;border:0;font:600 16px system-ui,sans-serif;background:#111;color:#fff}</style>
@@ -58,19 +60,15 @@ h1{font-size:30px;line-height:1.2;margin:0 0 8px}p{margin:0 0 20px;color:var(--s
 #q{flex:1;min-width:0;border:0;background:none;color:inherit;font:inherit;font-size:18px;padding:8px 10px;outline:0}
 #mic{width:48px;height:48px;border:0;border-radius:10px;background:none;color:inherit;cursor:pointer}
 #mic[aria-pressed=true]{background:#c2307c;color:#fff}
-#mic:focus-visible,select:focus-visible,.ask button:focus-visible{outline:2px solid #c2307c;outline-offset:2px}
+#mic:focus-visible,select:focus-visible{outline:2px solid #c2307c;outline-offset:2px}
 #say{min-height:26px;margin:12px 2px 20px;color:var(--soft)}
 label{color:var(--soft)}select{font:inherit;padding:8px;margin-left:8px;border-radius:8px}
-.ask{border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 20px}.ask p{margin:0 0 12px;color:inherit}
-.ask button{font:inherit;min-height:44px;padding:0 16px;margin:0 8px 0 0;border-radius:10px;border:1px solid var(--line);background:none;color:inherit;cursor:pointer}
-.ask .yes{background:#c2307c;border-color:#c2307c;color:#fff}
 iframe{border:0;width:0;height:0;position:absolute}iframe.tap{position:static;width:100%;height:56px;border-radius:12px;margin-bottom:20px}
 [hidden]{display:none!important}
 </style></head><body>
 <main id="main"><h1>Talk, and it types</h1><p>Press the microphone and say something. The words appear in the box, and you can change them.</p>
 <div class="box"><input id="q" aria-label="Your words" placeholder="Your words appear here" autocomplete="off"><button id="mic" type="button" aria-label="Talk" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg></button></div>
 <div id="say" role="status"></div>
-<div class="ask" id="ask" hidden><p id="why"></p><button class="yes" id="yes" type="button">Download</button><button id="no" type="button">Not now</button></div>
 <div id="frame"></div>
 <label>Language<select id="lang">${Object.keys(files.languages).sort((a, b) => (NAMES[a] ?? a).localeCompare(NAMES[b] ?? b)).map((l) => `<option value="${l}">${NAMES[l] ?? l}</option>`).join("")}</select></label>
 </main><script src="/voice/static/try.js"></script><script src="https://flisk.si/assets/bar.js" defer></script></body></html>`;

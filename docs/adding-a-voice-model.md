@@ -60,13 +60,13 @@ Today: tinyasr ([ADR 0010](adr/0010-speech-to-text-runs-in-the-browser-first.md)
 
 **Another language of tinyasr:** add its file to `files` and its languages to `languages` in `src/voice-files.json`, and its name to `NAMES` in `src/voice-frame.ts`.
 
-**A newer tinyasr:** change `commit`, and the size and SHA-256 of every file.
+**A newer tinyasr:** change `commit`, `path` (browsers keep the old address for a year), and the size and SHA-256 of every file.
 
 **Another model:** write its licence next to its files, and change `engine.js` only. It takes `load`, `start`, `audio` and `finish`, and answers `loading`, `loaded`, `words` and `failed`. Then no site has to change.
 
 In every case:
 
-1. Files load only after the mic is pressed and the person agreed to the size. They come from our site, never from another company.
+1. Files load without a question, but the page around the frame says when (`load` or `start`). They come from our site, never from another company.
 2. Run `bun test`, then `scripts/voice-check.mjs` with a real recording. It says how at the top.
 3. Try it with a real voice at `/voice` on an iPhone and an Android phone, and in Safari and Firefox on a computer.
 4. Compare it with Whisper on the same recordings, in English, Ukrainian and Slovenian at least. Write the numbers in the pull request.

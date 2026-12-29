@@ -1,7 +1,7 @@
 // tinyasr in a worker: fetches a language pack once, keeps it, and turns sound into words. Used by frame.js.
 // The calls into the WebAssembly follow web/index.html of https://github.com/dkaraush/tinyasr (Apache-2.0; the licence is served
 // next to its files). One thread: a frame gets more only when the page around it is cross-origin isolated, and Flisk's pages are not.
-//   in   { type: "load", lang }                then { type: "loaded" }, with { type: "loading", got, total } while it downloads
+//   in   { type: "load", lang }                then { type: "loaded", pack }, with { type: "loading", got, total } while it downloads
 //        { type: "start", lang, run }, { type: "audio", x: Float32Array of 16 kHz sound }, { type: "finish" }
 //   out  { type: "words", text, last, run }    everything heard since start; last: nothing more comes
 //        { type: "not_loaded", why }          a download stopped; everything else goes on
@@ -10,6 +10,7 @@ let list = null;
 let x = null;
 let vad = null;
 const packs = {}; // file -> pointer
+let wanted = ""; // the pack that was asked for last
 const loads = {}; // file -> the load that is running
 let ready = null;
 let session = 0;
@@ -37,33 +38,48 @@ function must(call) {
   return made;
 }
 
-const base = () => `/voice/tinyasr/${list.commit}/`;
-const cacheName = () => `flisk-voice-${list.commit}`;
-/** One file, from the browser's own store or from us. `on` hears how many bytes came. */
-async function file(name, on) {
-  const parts = Math.ceil(list.files[name].bytes / list.partBytes);
-  const cache = await caches.open(cacheName()).catch(() => null); // a private window may have none
-  const got = [];
-  for (let i = 0; i < parts; i++) {
-    const url = `${base()}${name}.${i}`;
-    const old = await cache?.match(url);
-    if (old) { const b = await old.arrayBuffer(); on?.(b.byteLength); got.push(b); continue; }
-    const chunks = [];
-    try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`${res.status}`);
-      const reader = res.body.getReader();
-      for (let r = await reader.read(); !r.done; r = await reader.read()) { chunks.push(r.value); on?.(r.value.length); }
-    } catch (e) { throw Object.assign(new Error(`${name}: ${e.message}`), { net: true }); }
-    const blob = new Blob(chunks);
-    await cache?.put(url, new Response(blob)).catch(() => {}); // full: it still works now, and is fetched again next time
-    got.push(await blob.arrayBuffer());
-  }
-  const blob = new Blob(got);
+const base = () => `/voice/tinyasr/${list.path}/`;
+const cacheName = () => `flisk-voice-${list.path}`;
+/** One part, from the browser's own store or from us. */
+async function part(cache, url, on) {
+  const old = await cache?.match(url);
+  if (old) { const b = await old.arrayBuffer(); on?.(b.byteLength); return new Uint8Array(b); }
   try {
-    if (blob.size !== list.files[name].bytes) throw new Error(`${name}: not complete`);
-    return new Uint8Array(await new Response(name.endsWith(".gz") ? blob.stream().pipeThrough(new DecompressionStream("gzip")) : blob).arrayBuffer());
-  } catch (e) { await drop(name); throw e; }
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${res.status}`);
+    const chunks = [], reader = res.body.getReader();
+    let n = 0;
+    for (let r = await reader.read(); !r.done; r = await reader.read()) { chunks.push(r.value); n += r.value.length; on?.(r.value.length); }
+    const all = new Uint8Array(n);
+    n = 0;
+    for (const c of chunks) { all.set(c, n); n += c.length; }
+    // Not waited for. Full: it still works now, and is fetched again next time.
+    void cache?.put(url, new Response(all, { headers: { "content-length": String(n) } })).catch(() => {});
+    return all;
+  } catch (e) { throw Object.assign(new Error(`${url}: ${e.message}`), { net: true }); }
+}
+/** One file. Its parts load all at once (they wait for their first byte together; more workers than this one did not help) and are unpacked in their order while the later ones still come. `on` hears how many bytes came. */
+async function file(name, on) {
+  const { bytes } = list.files[name];
+  const cache = await caches.open(cacheName()).catch(() => null); // a private window may have none
+  const parts = Array.from({ length: Math.ceil(bytes / list.partBytes) }, (_, i) => part(cache, `${base()}${name}.${i}`, on));
+  for (const p of parts) p.catch(() => {}); // the first that fails is thrown below; the others must not be "unhandled"
+  let i = 0, size = 0;
+  const whole = new ReadableStream({
+    async pull(c) {
+      if (i === parts.length) { if (size === bytes) c.close(); else c.error(new Error(`${name}: not complete`)); return; }
+      try { const b = await parts[i++]; size += b.length; c.enqueue(b); } catch (e) { c.error(e); }
+    },
+  });
+  try {
+    return new Uint8Array(await new Response(name.endsWith(".gz") ? whole.pipeThrough(new DecompressionStream("gzip")) : whole).arrayBuffer());
+  } catch (e) {
+    // Some browsers hide the reason of a broken stream, so ask the parts.
+    const lost = (await Promise.allSettled(parts)).find((p) => p.status === "rejected");
+    if (lost) throw lost.reason; // the network: the parts that came are kept
+    await drop(name);
+    throw e;
+  }
 }
 /** Forgets a damaged file, so that it is fetched again. The other languages stay. */
 async function drop(name) {
@@ -73,26 +89,35 @@ async function drop(name) {
 
 async function boot() {
   const env = { env: { now: () => performance.now() / 1000 } };
+  const silero = file("silero_vad.onnx.gz");
+  silero.catch(() => {});
   const fast = await file("tinyasr-relaxed.wasm");
   const code = WebAssembly.validate(fast) ? fast : await file("tinyasr.wasm");
-  vad = await file("silero_vad.onnx.gz");
-  x = (await WebAssembly.instantiate(code, env)).instance.exports;
+  const made = await WebAssembly.instantiate(code, env);
+  vad = await silero;
+  x = made.instance.exports;
+  // What an earlier version kept.
+  for (const k of await caches.keys().catch(() => [])) if (k.startsWith("flisk-voice-") && k !== cacheName()) void caches.delete(k);
 }
 async function load(lang) {
   const pack = list.languages[lang];
   if (!pack) throw new Error(`no language pack for ${lang}`);
+  wanted = pack;
   if (!packs[pack]) await (loads[pack] ??= bring(pack).finally(() => { delete loads[pack]; }));
   return pack;
 }
 async function bring(pack) {
   const total = list.files[pack].bytes;
   let got = 0;
-  await (ready ??= boot().catch((e) => { ready = null; throw e; }));
-  const bytes = await file(pack, (n) => { got += n; postMessage({ type: "loading", got, total }); });
+  ready ??= boot().catch((e) => { ready = null; throw e; });
+  const [, bytes] = await Promise.all([ready, file(pack, (n) => { got += n; postMessage({ type: "loading", got, total }); })]);
   const a = put(bytes), v = put(vad);
   try { packs[pack] = must((err, n) => x.tinyasr_load(a[0], a[1], v[0], v[1], err, n)); }
   catch (e) { await drop(pack); throw e; }
   finally { free(a); free(v); }
+  // One language at a time: each takes about 120 MB of memory, and a phone closes a page that takes too much.
+  // This one may be late: then it goes, and its file stays in the store.
+  for (const p of Object.keys(packs)) if (p !== wanted && (p === pack || !session)) { x.tinyasr_free(packs[p]); delete packs[p]; }
 }
 
 // A word that is joined to the one before has no space between them. Line breaks are not wanted in a box.
@@ -112,12 +137,13 @@ const why = (e) => String(e?.message ?? e).slice(0, 200);
 onmessage = ({ data: m }) => {
   // A download runs beside the queue, so a recording in a language that is already here does not wait for it.
   if (m.type === "list") list = m.list;
-  else if (m.type === "load") load(m.lang).then(() => postMessage({ type: "loaded" }), (e) => postMessage({ type: e?.net ? "not_loaded" : "failed", why: why(e) }));
+  else if (m.type === "load") load(m.lang).then((pack) => { if (packs[pack]) postMessage({ type: "loaded", pack }); }, (e) => postMessage({ type: e?.net ? "not_loaded" : "failed", why: why(e) }));
   else turn = turn.then(() => act(m)).catch((e) => { end(); postMessage({ type: "failed", why: why(e), net: !!e?.net }); });
 };
 async function act(m) {
   if (m.type === "start") {
-    const pack = await load(m.lang);
+    let pack = await load(m.lang);
+    while (!packs[pack]) pack = await load(m.lang); // another language took its place in that moment
     end();
     run = m.run;
     const l = put(new TextEncoder().encode(`${m.lang}\0`));
