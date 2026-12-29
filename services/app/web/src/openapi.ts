@@ -219,14 +219,14 @@ export const openapi = (origin: string) => ({
       post: {
         operationId: "transcribeAsGuest",
         summary: "Speech to text without a key, for Flisk apps",
-        description: `Up to ${GUEST_SPEECH_MAX_SECONDS} seconds. Web pages cannot call it.`,
+        description: `Up to ${GUEST_SPEECH_MAX_SECONDS} seconds. Web pages cannot call it: they put https://inference.flisk.si/voice/frame in a frame.`,
         security: PUBLIC,
         parameters: [{ name: "language", in: "query", required: false, description: "Two letters, such as en. Without it the language is guessed.", schema: { type: "string", pattern: "^[a-z]{2}$" } }],
         requestBody: { required: true, content: { "audio/wav": { schema: words("WAV: 16 kHz, mono, 16 bit.") } } },
         responses: {
           200: gives("What was said. The text is empty when nobody spoke.", object({ text: { type: "string" }, language: maybe("string") })),
           400: problem("Another sound format, or a wrong `language`."),
-          403: problem("The call came from a web page."),
+          403: problem("The call came from another web page."),
           413: problem("The sound is too long."),
           429: TOO_MUCH,
           502: problem("The model failed."),

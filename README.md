@@ -69,6 +69,10 @@ For chat.flisk.si. The caller sends a short text (the **state**) and questions, 
 - **Budget:** its own counters (`stt_days`, migration 0004). It never touches the chat limits, the neuron budget or the day totals. A call that reaches the model counts, even if it fails. There is no de-duplication: identical requests each run and each count.
 - **Tests** (`services/app/web/tests/stt.test.ts`) use a mocked model and prove the plumbing only. They do not show how Whisper transcribes real speech; that needs a live check the tests do not make.
 
+### The mic on Flisk's web pages
+
+`/voice/frame` turns speech into text in the visitor's browser with [tinyasr](https://github.com/dkaraush/tinyasr), and uses `POST /v1/guest/transcribe` as its backup ([ADR 0010](docs/adr/0010-speech-to-text-runs-in-the-browser-first.md)). Try it at [inference.flisk.si/voice](https://inference.flisk.si/voice). The language packs are not in git: `node services/app/web/scripts/voice-files.mjs` fetches them.
+
 ## Run it
 
 ```bash
