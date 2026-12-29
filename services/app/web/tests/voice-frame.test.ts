@@ -36,6 +36,7 @@ describe("voice frame", () => {
   });
   it("knows a pinned file for every language", () => {
     expect(files.commit).toMatch(/^[0-9a-f]{40}$/);
+    expect(files.path).toBe(`${files.commit}-${files.partBytes / 1024 / 1024}m`); // browsers keep the files for a year
     expect(files.partBytes).toBeLessThan(25 * 1024 * 1024); // the most Cloudflare takes for one static file
     for (const f of Object.values(files.files)) expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
     for (const pack of Object.values(files.languages)) expect(Object.keys(files.files)).toContain(pack);

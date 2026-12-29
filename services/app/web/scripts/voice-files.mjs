@@ -1,7 +1,8 @@
-// Puts tinyasr's files where the site serves them: public/voice/tinyasr/<commit>/. They are not in git (about 290 MB).
+// Puts tinyasr's files where the site serves them: public/voice/tinyasr/<path>/. They are not in git (about 290 MB).
 // Run before a deploy (.github/workflows/deploy.yml does) or to try the voice page here: node scripts/voice-files.mjs
 // Every file comes from the one commit in src/voice-files.json and must have the SHA-256 written there. Cloudflare takes at most
-// 25 MiB for one static file, so each is cut into parts: <name>.0, <name>.1, ... (public/voice/static/engine.js puts them together).
+// 25 MiB for one static file, and small parts load side by side: <name>.0, <name>.1, ... (public/voice/static/engine.js puts them together).
+// Browsers keep these addresses for a year, so another `partBytes` needs another `path`.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -9,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const web = join(dirname(fileURLToPath(import.meta.url)), "..");
 const list = JSON.parse(readFileSync(join(web, "src/voice-files.json"), "utf8"));
-const out = join(web, "public/voice/tinyasr", list.commit);
+const out = join(web, "public/voice/tinyasr", list.path);
 
 if (existsSync(out)) {
   console.log("voice files: already here");

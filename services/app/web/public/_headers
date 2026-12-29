@@ -20,11 +20,12 @@
   Cache-Control: public, max-age=300
 
 # The voice frame's own scripts. engine.js is a worker, so this policy is its own: it may run WebAssembly and fetch from here, nothing else.
+# They are asked for again each time (a short "not changed"), because the page and its scripts must be from the same version.
 /voice/static/*
   Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Cache-Control: public, max-age=300
+  Cache-Control: no-cache
 
 # tinyasr's files. Their address holds the commit they come from, so they never change.
 /voice/tinyasr/*
