@@ -57,7 +57,9 @@ export function createAccounts(o: { publicUrl: string; store: AccountStore; key:
   const wait = o.wait ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const secure = o.publicUrl.startsWith("https");
   // A redirect is never followed: it could take a login to another host. ("error" is not allowed on Workers.)
-  const send = (url: string, init: RequestInit, ms = 20_000) => o.fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(ms) });
+  // Taken off `o` first: a Worker's fetch refuses to be called as a method ("Illegal invocation"). async: any failure is a rejection.
+  const { fetch: ask } = o;
+  const send = async (url: string, init: RequestInit, ms = 20_000) => ask(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(ms) });
   const rowOf = async (userId: string, provider: string, waiting: boolean) => (await o.store.accounts(userId)).find((r) => r.provider === provider && r.waiting === waiting);
   // Each row has its own key, and opens only as the row it was written as: v1.<base64url of iv, tag and text>.
   const keyFor = (r: Pick<AccountRow, "userId" | "provider" | "waiting">) => ({ about: Buffer.from(`${r.userId}|${r.provider}|${r.waiting ? "waiting" : "account"}`), key: Buffer.from(hkdfSync("sha256", o.key, "flisk-inference-v1", `account:${r.userId}:${r.provider}`, 32)) });

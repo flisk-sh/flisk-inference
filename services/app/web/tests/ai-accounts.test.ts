@@ -31,7 +31,9 @@ async function make(answer: Answer, { store }: { store?: "none" } = {}) {
     accountsKey: store === "none" ? undefined : "accounts-secret", ownProviders: { publicModel: "flisk-wolf", preludes: { "flisk-wolf": [] } },
     upstream: async () => Response.json({ choices: [{ message: { content: "free" } }] }),
     usage: { report: async (u) => { used.push(u); }, models: {} },
-    fetchImpl: (async (url: string, init: RequestInit) => {
+    // Like the fetch of a Worker: it refuses to be called as a method of an object ("Illegal invocation").
+    fetchImpl: (async function (this: unknown, url: string, init: RequestInit) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
       const c = { redirect: init.redirect, url: String(url), method: init.method ?? "GET", headers: new Headers(init.headers), body: String(init.body ?? "") };
       calls.push(c);
       return answer(c);
