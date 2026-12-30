@@ -28,6 +28,7 @@ export function fileStore(dataDir: string): Store {
     async getProvider(userId) { await chain; return ((read() as Db & { providers?: Record<string, ProviderRow> }).providers ?? {})[userId] ?? null; },
     putProvider: (row) => tx((db) => { ((db as Db & { providers?: Record<string, ProviderRow> }).providers ??= {})[row.userId] = row; }),
     deleteProvider: (userId) => tx((db) => { delete (db as Db & { providers?: Record<string, ProviderRow> }).providers?.[userId]; }),
+    async loginOf(userId) { await chain; return read().users[userId]?.login ?? null; },
     async accounts(userId) { await chain; return (read().accounts ?? []).filter((r) => r.userId === userId); },
     putAccount: (row, was) => tx((db) => {
       const rows = (db.accounts ??= []), at = rows.findIndex(isRow(row.userId, row.provider, row.waiting));

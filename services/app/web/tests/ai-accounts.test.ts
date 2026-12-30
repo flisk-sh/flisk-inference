@@ -67,7 +67,7 @@ describe("OpenRouter", () => {
     const sent = JSON.parse(t.calls[0].body) as { code: string; code_verifier: string };
     expect(sent.code).toBe("abc");
     expect(createHash("sha256").update(sent.code_verifier).digest("base64url")).toBe(to.searchParams.get("code_challenge")!);
-    expect(await t.state("openrouter")).toBe("connected");
+    expect((await t.list()).find((a) => a.provider === "openrouter")).toMatchObject({ state: "connected", since: expect.any(String), connect: `${BASE}/connect/openrouter?as=octocat` });
     expect(JSON.stringify(await t.list())).not.toContain("sk-or-person");
     expect(JSON.stringify(t.sql.query("SELECT * FROM ai_accounts").all())).not.toContain("sk-or-person");
     expect((await t.chat("openrouter")).status).toBe(200);
@@ -85,6 +85,8 @@ describe("OpenRouter", () => {
   it("sends somebody who is not signed in to the sign-in first", async () => {
     const t = await make(ok);
     expect((await t.get("/connect/openrouter", "")).headers.get("location")).toBe("/auth/start");
+    expect((await t.get("/connect/openrouter?as=mallory")).headers.get("location")).toBe("/auth/start");
+    expect((await t.get("/connect/openrouter?as=OctoCat")).headers.get("location")).toStartWith("https://openrouter.ai/");
   });
 });
 

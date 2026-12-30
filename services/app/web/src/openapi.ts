@@ -137,7 +137,7 @@ export const openapi = (origin: string) => ({
       get: {
         operationId: "listAiAccounts",
         summary: "The AI providers a person can use with their own account, and which are connected",
-        description: "To connect one, open its `connect` address in the person's browser (`?as=<GitHub name>` asks for that person), then call this again until `state` is `connected`. No login or key of a provider is ever in the answer.",
+        description: "To connect one, open its `connect` address in the person's browser, then call this again until `state` is `connected`. No login or key of a provider is ever in the answer.",
         responses: { 200: gives("Every provider, in the order to show.", object({ object: { const: "list" }, data: list(ref("AiAccount")) })), 401: NO_KEY, 403: problem("This key answers other people.") },
       },
     },
@@ -328,10 +328,11 @@ export const openapi = (origin: string) => ({
         sign_in: { type: "boolean", description: "true: connected with one press. false: the person pastes a key on the page that `connect` opens." },
         state: { enum: ["none", "waiting", "connected"], description: "waiting: a sign-in at the provider is not finished." },
         connected: { type: "boolean", description: "true also while the person connects again." },
+        since: words("When it was connected. It changes when the person connects again."),
         connect: words("The page to open in the person's browser."),
         base_url: words("The base address for a program that speaks OpenAI's format, with the Flisk key."),
         note: words("One thing to know before connecting."),
-      }, { optional: ["note"] }),
+      }, { optional: ["note", "since"] }),
       BrowserModel: object({
         id: { type: "string" },
         name: { type: "string" },

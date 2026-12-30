@@ -43,6 +43,7 @@ function slow(store: Store, ms = 15, onRecordUse?: () => void): Store {
     getProvider: async (id) => { await sleep(ms); return store.getProvider(id); },
     putProvider: async (r) => { await sleep(ms); return store.putProvider(r); },
     deleteProvider: async (id) => { await sleep(ms); return store.deleteProvider(id); },
+    loginOf: async (id) => { await sleep(ms); return store.loginOf(id); },
     accounts: async (id) => { await sleep(ms); return store.accounts(id); },
     putAccount: async (r, was) => { await sleep(ms); return store.putAccount(r, was); },
     deleteAccount: async (...a) => { await sleep(ms); return store.deleteAccount(...a); },

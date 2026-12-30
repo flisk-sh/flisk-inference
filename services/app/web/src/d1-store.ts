@@ -55,6 +55,7 @@ export function d1Store(db: D1, secret: () => string): Store {
       await run("INSERT INTO provider_keys (user_id, provider, model, sealed, last4, updated) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET provider = excluded.provider, model = excluded.model, sealed = excluded.sealed, last4 = excluded.last4, updated = excluded.updated", r.userId, r.provider, r.model, r.sealed, r.last4, r.updated);
     },
     async deleteProvider(userId: string) { await run("DELETE FROM provider_keys WHERE user_id = ?", userId); },
+    async loginOf(userId) { return (await db.prepare("SELECT login FROM users WHERE id = ?").bind(userId).first<{ login: string }>())?.login ?? null; },
     async accounts(userId) {
       const { results } = await db.prepare("SELECT provider, waiting, sealed, rev, updated FROM ai_accounts WHERE user_id = ?").bind(userId).all<Omit<AccountRow, "userId" | "waiting"> & { waiting: number }>();
       return results.map((r) => ({ ...r, userId, waiting: r.waiting === 1 }));

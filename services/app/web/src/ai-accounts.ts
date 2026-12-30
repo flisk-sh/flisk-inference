@@ -8,6 +8,8 @@ import { meterStream, SSE_HEADERS, type StreamUsage } from "./sse";
 /** `waiting`: a sign-in that is not finished. It is a row of its own, so that a new try never replaces an account that works. */
 export interface AccountRow { userId: string; provider: string; waiting: boolean; sealed: string; rev: string; updated: string }
 export interface AccountStore {
+  /** The GitHub name of a person, or null when they never signed in here. */
+  loginOf(userId: string): Promise<string | null>;
   accounts(userId: string): Promise<AccountRow[]>;
   /** Writes the row. With `was` only when the saved one still has that `rev`; false: somebody else changed it first. */
   putAccount(row: AccountRow, was?: string): Promise<boolean>;
@@ -32,7 +34,7 @@ const known = (id: string): AccountProvider | undefined => (Object.hasOwn(ACCOUN
 export const ACCOUNT_PATHS = ["/v1/ai-accounts", "/v1/ai-accounts/{provider}", "/providers/{provider}/v1/models", "/providers/{provider}/v1/chat/completions"];
 
 /** What is sealed. OpenRouter gives a key that does not end; OpenCode an access token and the refresh token for the next one. */
-interface Login { token: string; pasted?: true; refresh?: string; expires?: number; renewing?: number }
+interface Login { token: string; since?: string; pasted?: true; refresh?: string; expires?: number; renewing?: number }
 interface Pending { device: string; until: number; every: number; next: number }
 
 const OPENCODE = "https://opencode.ai/console";
@@ -95,7 +97,7 @@ export function createAccounts(o: { publicUrl: string; store: AccountStore; key:
   /** Saves a finished sign-in, and ends the one it replaces. */
   async function keep(userId: string, provider: string, login: Login) {
     const old = read<Login>(await rowOf(userId, provider, false));
-    await put(userId, provider, false, login);
+    await put(userId, provider, false, { ...login, since: new Date().toISOString() });
     if (provider === "opencode-go") await revoke(old?.refresh);
   }
 
@@ -139,7 +141,7 @@ export function createAccounts(o: { publicUrl: string; store: AccountStore; key:
       const fresh = res?.ok ? loginOf(res.body, login.refresh) : null;
       if (fresh) {
         // false: the person disconnected or connected again meanwhile, and that wins.
-        if (await put(userId, provider, false, fresh, rev)) return fresh.token;
+        if (await put(userId, provider, false, { ...fresh, since: login.since }, rev)) return fresh.token;
         await revoke(fresh.refresh);
         continue;
       }
@@ -202,12 +204,15 @@ export function createAccounts(o: { publicUrl: string; store: AccountStore; key:
 
   /** Every provider an app can offer, and where this person stands with it. */
   async function list(userId: string) {
-    const rows = await o.store.accounts(userId);
+    const [rows, login] = await Promise.all([o.store.accounts(userId), o.store.loginOf(userId)]);
+    // The browser may be signed in as somebody else: the page then asks for this person (portal.ts, `as`).
+    const as = login ? `?as=${encodeURIComponent(login)}` : "";
     return Promise.all(Object.entries(ACCOUNT_PROVIDERS).map(async ([id, p]) => {
       const waiting = rows.find((r) => r.provider === id && r.waiting);
       const now = waiting ? await look(waiting) : "no";
-      const connected = now === "connected" || rows.some((r) => r.provider === id && !r.waiting && read(r) !== null);
-      return { provider: id, name: p.label, sign_in: p.signIn, state: now === "waiting" ? "waiting" : connected ? "connected" : "none", connected, connect: `${o.publicUrl}/connect/${id}`, base_url: `${o.publicUrl}/providers/${id}/v1`, ...(p.note ? { note: p.note } : {}) };
+      const saved = now === "connected" ? await rowOf(userId, id, false) : rows.find((r) => r.provider === id && !r.waiting);
+      const connected = !!saved && read(saved) !== null;
+      return { provider: id, name: p.label, sign_in: p.signIn, state: now === "waiting" ? "waiting" : connected ? "connected" : "none", connected, ...(connected ? { since: read<Login>(saved)?.since } : {}), connect: `${o.publicUrl}/connect/${id}${as}`, base_url: `${o.publicUrl}/providers/${id}/v1`, ...(p.note ? { note: p.note } : {}) };
     }));
   }
 
