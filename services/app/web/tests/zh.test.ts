@@ -65,7 +65,7 @@ describe("Chinese page at /zh/", () => {
 	});
 
 	it("serves the console, not the home page, when a section is asked for", async () => {
-		for (const path of ["/?section=keys", "/zh/?section=keys"]) {
+		for (const path of ["/keys", "/zh/keys"]) {
 			const body = await (await get(path)).text();
 			expect(body).toContain('<div id="root">');
 			expect(body).not.toContain("/home/home.js");

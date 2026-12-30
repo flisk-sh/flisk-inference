@@ -172,7 +172,7 @@ export function createAccounts(o: { publicUrl: string; store: AccountStore; key:
   async function connect(provider: string, userId: string, page: Page): Promise<Response | null> {
     const p = known(provider);
     if (!p) return null;
-    if (!p.signIn) return goTo(`${o.publicUrl}/?section=model`);
+    if (!p.signIn) return goTo(`${o.publicUrl}/model`);
     if (provider === "openrouter") {
       const state = randomBytes(16).toString("hex"), verifier = randomBytes(32).toString("base64url");
       const packed = Buffer.from(JSON.stringify({ state, verifier, user: userId, until: Date.now() + TRY_MS })).toString("base64url");

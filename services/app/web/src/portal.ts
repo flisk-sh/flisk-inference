@@ -63,8 +63,8 @@ export interface PortalOptions {
   login?: { publicKey: string; origin?: string };
   github?: { clientId: string; clientSecret: string };
   devLogin?: () => Promise<GithubUser>; // local sign-in as the machine's gh user; never set in production
-  indexHtml: () => string | Promise<string>; // the console (/?section=...)
-  homeHtml?: () => string | Promise<string>; // the home page (/ without a section, docs/adr/0009); missing: the console answers / too
+  indexHtml: () => string | Promise<string>; // the console (/overview, /keys, /usage, ...)
+  homeHtml?: () => string | Promise<string>; // the home page (/, docs/adr/0009); missing: the console answers / too
   asset?: (path: string) => Response | Promise<Response>; // the icons in public/ (ICONS); missing: 404
   maxBody?: number;                   // bytes
   // POST /v1/messages (Anthropic format, e.g. Claude Code): one vision + tool model, its own daily request limit and body size (screenshots).
@@ -128,6 +128,18 @@ const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url")
 // The session is the shared file's: cookie __Host-flisk_inference (flisk_inference over plain http), the same for both ways of signing in.
 const SESSION_DAYS = 7;
 /** /auth/github is the old address, as /auth/logout is of /auth/signout. */
+/** The console's pages: each has its own path, under /zh/ too (flisk-sh/.github ADR-0024). */
+const PAGES = ["overview", "use-cases", "keys", "model", "usage", "integrations", "docs"];
+const PAGE_PATH = new RegExp(`^/(zh/)?(${PAGES.join("|")})$`);
+/** `?section=x`, the address these pages had before, leads to the path. */
+const oldPage = (url: URL): string | null => {
+  const section = url.searchParams.get("section");
+  if (section === null) return null;
+  const name = section === "usecases" ? "use-cases" : section;
+  const query = new URLSearchParams(url.searchParams);
+  query.delete("section");
+  return `${url.pathname}${PAGES.includes(name) ? name : "overview"}${query.size ? `?${query}` : ""}`;
+};
 const isSignIn = (path: string) => path === "/auth/start" || path === "/auth/github";
 const auth = fliskSession({ slug: "inference", days: SESSION_DAYS, donePath: "/auth/done" });
 const GH_LOGIN = /^[A-Za-z0-9-]{1,39}$/;
@@ -361,9 +373,14 @@ export function createPortal(opts: PortalOptions) {
       return new Response(matches || req.method === "HEAD" ? null : html, { status: matches ? 304 : 200, headers });
     };
     if (read && (path === "/" || path === "/zh/")) {
-      const home = opts.homeHtml && !url.searchParams.has("section");
+      const to = oldPage(url);
+      if (to) return bodyFor(new Response(null, { status: 301, headers: { location: new URL(to, opts.publicUrl).href } }));
+    }
+    const page = PAGE_PATH.exec(path);
+    if (read && (path === "/" || path === "/zh/" || page)) {
+      const home = opts.homeHtml && !page;
       const html = home ? await opts.homeHtml!() : await opts.indexHtml();
-      if (path === "/") return cachedHtml(html);
+      if (path === "/" || (page && !page[1])) return cachedHtml(html);
       return cachedHtml(home ? zhHome(html, opts.publicUrl) : zhPage(html, opts.publicUrl), { "content-language": "zh-Hans" });
     }
     // The model picker: a small page that other *.flisk.si sites put in an iframe (frame-ancestors below), and the script that does it.
@@ -416,10 +433,7 @@ export function createPortal(opts: PortalOptions) {
     // Without it (a copy that runs on its own): /auth/start and /auth/callback talk to this copy's own GitHub OAuth app. Both end in sessionCookie().
     const notListed = (login: string) => infoPage(opts.name ?? "Portal", "Private preview", `@${login} is not on the list yet. ${opts.name ?? "Portal"} is open to a few people while it is tested.`, ["Back to the site", "/"], 403);
     const listed = (login: string) => !opts.allowedLogins?.length || opts.allowedLogins.some((l) => l.toLowerCase() === login.toLowerCase());
-    if (path === "/keys") return redirect("/?section=keys");
-    // The one address of usage on every Flisk site (flisk-sh/.github ADR-0022).
-    if (path === "/usage") return redirect("/?section=usage");
-    if (isSignIn(path) && opts.login) return auth.start(req, sessionEnv(), { next: "/?section=keys" });
+    if (isSignIn(path) && opts.login) return auth.start(req, sessionEnv(), { next: "/keys" });
     if (path === "/auth/done" && opts.login) {
       const env = sessionEnv();
       const withState = (res: Response) => { res.headers.append("set-cookie", auth.clearState(env)); return res; };
@@ -447,7 +461,7 @@ export function createPortal(opts: PortalOptions) {
       if (!listed(String(gh.login))) return notListed(String(gh.login));
       const session = await sessionCookie(gh);
       if (!session) return signInFailed("We could not read your GitHub profile.");
-      const headers = new Headers({ location: "/?section=keys" });
+      const headers = new Headers({ location: "/keys" });
       headers.append("set-cookie", session);
       headers.append("set-cookie", clearOauthCookie);
       return new Response(null, { status: 302, headers });
@@ -456,13 +470,13 @@ export function createPortal(opts: PortalOptions) {
       if (!opts.devLogin) return json(403, { error: "dev login is off" });
       const session = await sessionCookie(await opts.devLogin());
       if (!session) return json(400, { error: "dev login: gh answered with an unusable user" });
-      return redirect("/?section=keys", { "set-cookie": session });
+      return redirect("/keys", { "set-cookie": session });
     }
     // ---- connecting an AI account (ai-accounts.ts, docs/adr/0011): the person signs in here if needed, then at the provider
     const connecting = accounts && req.method === "GET" ? /^\/connect\/([a-z-]+)(?:\/([0-9a-f]{32}))?$/.exec(path) : null;
     if (connecting && accounts) {
       const person = await auth.read(req, sessionEnv());
-      const page = (title: string, text: string, status: number) => infoPage(opts.name ?? "Portal", title, text, ["Your AI accounts", "/?section=model"], status);
+      const page = (title: string, text: string, status: number) => infoPage(opts.name ?? "Portal", title, text, ["Your AI accounts", "/model"], status);
       if (connecting[2]) return accounts.back(req, connecting[2], person ? String(person.id) : undefined, page);
       // `as`: the account of the app that sent the person. Another one here would get the connection, and the app would never see it.
       const as = url.searchParams.get("as");
@@ -734,7 +748,7 @@ export function createPortal(opts: PortalOptions) {
       const upstreamFn = spill && opts.overflow ? opts.overflow.upstream : upstream;
       // The person's own part of the free requests, last of the checks: a request that the shared limits refuse does not count.
       const counted = opts.personLimit && req.method === "POST" ? await countPerson(key.userId, today, opts.personLimit) : "free";
-      if (counted === "refused") return json(429, { error: { code: "person_limit_reached", type: "rate_limit_error", message: `your ${opts.personLimit?.perDay} free chat requests for today are used up; they are back at 00:00 UTC.${service ? "" : ` To go on now, save the key of your own AI account at ${opts.publicUrl}/?section=model`}` } }, { [PERSON_LIMIT_HEADER]: "person", ...untilMidnight(now) });
+      if (counted === "refused") return json(429, { error: { code: "person_limit_reached", type: "rate_limit_error", message: `your ${opts.personLimit?.perDay} free chat requests for today are used up; they are back at 00:00 UTC.${service ? "" : ` To go on now, save the key of your own AI account at ${opts.publicUrl}/model`}` } }, { [PERSON_LIMIT_HEADER]: "person", ...untilMidnight(now) });
       const askUpstream = async () => {
         const init = () => ({ method: req.method, headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(120_000) });
         const first = await upstreamFn(path, init());
