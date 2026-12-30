@@ -123,6 +123,13 @@ service = "flisk-usage"
 entrypoint = "Intake"
 props = { app = "inference" }
 
+# Flisk Chat answers everybody with one key of ours and says for whom. Those answers count as Chat's (src/usage.ts).
+[[services]]
+binding = "USAGE_CHAT"
+service = "flisk-usage"
+entrypoint = "Intake"
+props = { app = "chat" }
+
 [ai]
 binding = "AI"
 
