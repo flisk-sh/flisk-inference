@@ -9,7 +9,7 @@ import { createPortal } from "../src/portal";
 const BASE = "https://portal.test";
 const portal = createPortal({
   publicUrl: BASE, upstreamUrl: "http://upstream.test", store: fileStore(mkdtempSync(join(tmpdir(), "portal-old-"))),
-  login: { publicKey: "x" }, indexHtml: () => "",
+  login: { publicKey: "x" }, indexHtml: () => '<div id="root"></div>',
 });
 const get = (path: string) => portal.fetch(new Request(BASE + path));
 
@@ -18,10 +18,18 @@ test("/auth/github still starts the sign-in and /auth/logout still signs out", a
   for (const path of ["/auth/signout", "/auth/logout"]) expect((await get(path)).headers.get("set-cookie")).toContain("Max-Age=0");
 });
 
-test("/keys opens the keys", async () => {
-  expect((await get("/keys")).headers.get("location")).toBe("/?section=keys");
+test("each console page has its own path (.github ADR-0024)", async () => {
+  for (const path of ["/overview", "/use-cases", "/keys", "/model", "/usage", "/integrations", "/docs", "/zh/keys"]) {
+    const res = await get(path);
+    expect(res.status, path).toBe(200);
+    expect(await res.text(), path).toContain('<div id="root">');
+  }
 });
 
-test("/usage opens the usage", async () => {
-  expect((await get("/usage")).headers.get("location")).toBe("/?section=usage");
+test("the old ?section= addresses lead to the path, with the rest of the query", async () => {
+  const to = async (path: string) => new URL((await get(path)).headers.get("location")!).href.replace(/^https?:\/\/[^/]+/, "");
+  expect(await to("/?section=keys")).toBe("/keys");
+  expect(await to("/?section=usage&utm_source=bar")).toBe("/usage?utm_source=bar");
+  expect(await to("/zh/?section=usecases")).toBe("/zh/use-cases");
+  expect(await to("/?section=nothing")).toBe("/overview");
 });

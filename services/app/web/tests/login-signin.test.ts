@@ -49,7 +49,7 @@ describe("sign-in through login.flisk.si (the hosted portal)", () => {
     const p = make(BASE);
     const { done } = await signIn(p, BASE);
     expect(done.status).toBe(302);
-    expect(done.headers.get("location")).toBe("/?section=keys");
+    expect(done.headers.get("location")).toBe("/keys");
     const session = done.headers.getSetCookie().find((c) => c.startsWith("__Host-flisk_inference="))!;
     expect(session).toMatch(/HttpOnly; Secure; SameSite=Lax; Path=\/|Path=\/; HttpOnly; Secure/);
     expect(done.headers.getSetCookie().some((c) => c.startsWith("__Host-flisk_inference_state=;") && c.includes("Max-Age=0"))).toBe(true);

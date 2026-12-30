@@ -46,7 +46,7 @@ for (const [name, open] of STORES) {
       expect(await statuses("a1", "a2", "a1", "a2", "b1")).toEqual([200, 200, 429, 429, 200]);
       const { error } = (await (await chat("a1")).json()) as { error: { code: string; message: string } };
       expect(error.code).toBe("person_limit_reached");
-      expect(error.message).toContain("?section=model");
+      expect(error.message).toContain("/model");
     });
     it("lets no more through when requests come at once", async () => {
       const { chat } = await make(open());

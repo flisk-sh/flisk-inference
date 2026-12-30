@@ -58,7 +58,7 @@ For chat.flisk.si. The caller sends a short text (the **state**) and questions, 
 ## Examples
 
 - **[`examples/ci/suggest-fixes.sh`](examples/ci/suggest-fixes.sh):** runs `flisk config verify --json` and, for each rejected `service.json`, asks the model for the smallest fix and writes it next to the file as `service.json.suggested` with a diff. Needs `FLISK_INFERENCE_KEY`, `curl` and `jq`. Post the suggestion for review; do not merge it unread.
-- **See it work** on the console's [Use cases](https://inference.flisk.si/?section=usecases) page shows five real runs (write, a one-shot job, repair, asking the docs, and this CI script), each checked with `flisk config verify`.
+- **See it work** on the console's [Use cases](https://inference.flisk.si/use-cases) page shows five real runs (write, a one-shot job, repair, asking the docs, and this CI script), each checked with `flisk config verify`.
 
 ## Speech to text
 

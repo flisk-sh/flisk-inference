@@ -123,7 +123,7 @@ $('#apps').innerHTML = APPS.map(([n, i, m, t, d]) => `<li><div class="thumb${d ?
 // ---- the bar and the header
 {
   // Sections of the page before this one: they live in the console now, and links to them still work.
-  if (['#demos', '#jobs', '#how'].includes(location.hash)) location.replace('?section=usecases');
+  if (['#demos', '#jobs', '#how'].includes(location.hash)) location.replace('use-cases');
   document.addEventListener('click', (e) => { const t = e.target.closest('[data-to]'); if (t) document.getElementById(t.dataset.to).scrollIntoView(); });
   addEventListener('scroll', () => $('.nav').classList.toggle('on', scrollY > 60), { passive: true });
   const root = document.documentElement, lang = $('#lang');

@@ -8,7 +8,7 @@ const html = read("home.html"), css = read("home/home.css");
 describe("next-cta (predicted next action on the home page)", () => {
   it("marks exactly one element with data-next-cta, and it carries class next-cta", () => {
     expect(html.match(/data-next-cta/g)?.length).toBe(1);
-    expect(html).toContain('<a class="btn next-cta" data-next-cta href="?section=keys">');
+    expect(html).toContain('<a class="btn next-cta" data-next-cta href="keys">');
   });
 
   it("is the first link or button after the h1", () => {

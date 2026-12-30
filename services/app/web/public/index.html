@@ -277,7 +277,7 @@ const langPick=()=>{bindLangPick();
  const cur=ZH?"zh-Hans":"en",q=location.search+location.hash;
  return h("details",{class:"lang-pick"},
   h("summary",{"aria-label":"Language"},h("span",{html:SVG.globe}),document.createTextNode(LANGS.find(l=>l.code===cur).short)),
-  h("div",{class:"lang-menu"},...LANGS.map(l=>h("a",{href:l.path+q,hreflang:l.hreflang,lang:l.lang,"aria-current":l.code===cur?"true":null},document.createTextNode(l.name)))))};
+  h("div",{class:"lang-menu"},...LANGS.map(l=>h("a",{href:l.path+pageHere()+q,hreflang:l.hreflang,lang:l.lang,"aria-current":l.code===cur?"true":null},document.createTextNode(l.name)))))};
 function theme(){const t=store.get("fi-theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");document.documentElement.dataset.theme=t}
 function toggleTheme(){const t=document.documentElement.dataset.theme==="light"?"dark":"light";store.set("fi-theme",t);theme()}
 const api=async(p,o)=>{const r=await fetch(p,o);if(r.status===401)return null;const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j};
@@ -418,7 +418,7 @@ function useCasesView(){return h("div",{},
   ["How do we trust the output?","Check every answer with flisk config verify, and roll it out as a suggestion (a CI comment or a draft) that a person approves. Never auto-merge it."],
   ["What does it cost?","Nothing on the free tier, within the limits shown in the console."],
   ["What is it not for?","General coding questions, long documents, or anything that is not Flisk config."]].map(([q,a])=>h("tr",{},h("td",{style:"width:32%;font-weight:600;vertical-align:top"},q),h("td",{style:"color:var(--mut)"},a)))))),
- h("p",{style:"margin-top:16px"},h("a",{class:"btn sm primary",href:"?section=integrations"},"See the integrations")),
+ h("p",{style:"margin-top:16px"},h("a",{class:"btn sm primary",href:"integrations"},"See the integrations")),
  resultsView())}
 
 /* ---------- test results ---------- */
@@ -445,7 +445,7 @@ const tools=()=>[langPick(),h("button",{class:"theme","aria-label":"Toggle theme
 function shell(section,title,body){
  return h("div",{class:"app"},
   h("aside",{},h("a",{class:"brand",href:HOME,html:"<span>Inference</span>"}),
-   h("nav",{class:"nav"},...NAV.map(([k,l,i])=>h("a",{href:"?section="+k,class:section===k?"on":"","aria-current":section===k?"page":null,html:SVG[i]+"<span>"+T(l)+"</span>"}))),
+   h("nav",{class:"nav"},...NAV.map(([k,l,i])=>h("a",{href:pathOf(k),class:section===k?"on":"","aria-current":section===k?"page":null,html:SVG[i]+"<span>"+T(l)+"</span>"}))),
    h("div",{class:"foot"},h("div",{class:"who"},me&&me.avatar?h("img",{src:me.avatar,alt:"",width:30,height:30}):h("div",{class:"avatar"}),whoSpan(me)),
     h("div",{style:"display:flex;gap:8px;align-items:center"},...tools(),me?h("a",{class:"btn sm",href:"/auth/signout"},"Sign out"):null))),
   h("main",{id:"main"},h("header",{},h("h1",{},title,cfg.beta?h("span",{class:"tag assess",style:"margin-left:10px;vertical-align:middle"},"Free tier"):null),h("span",{class:"pill"},h("i",{class:"dot "+(status?(status.ok?"ok":"bad"):"")}),status?(status.ok?"Model online":"Model offline"):"…"),h("span",{class:"tools"},...tools())),h("div",{class:"content"},body)))}
@@ -472,7 +472,7 @@ async function overview(){
    h("div",{class:"card stat"},h("small",{},"Cost"),h("b",{},"Free"),h("span",{},"on the free tier"))),
   limitsCard(u.today),
   h("div",{class:"card",style:"margin-bottom:18px"},chart),
-  first?h("div",{class:"card newkey"},h("b",{},"Make your first request"),h("div",{style:"margin-top:10px"},h("a",{class:"btn primary",href:"?section=keys"},"Create an API key"))):null)}
+  first?h("div",{class:"card newkey"},h("b",{},"Make your first request"),h("div",{style:"margin-top:10px"},h("a",{class:"btn primary",href:"keys"},"Create an API key"))):null)}
 async function keysView(){
  const ks=await api("/api/keys");const wrap=h("div"),fresh=h("div");
  const reload=async()=>{wrap.replaceWith(await keysView());};
@@ -480,7 +480,7 @@ async function keysView(){
  const createBtn=h("button",{class:"btn primary",type:"submit"},"Create key");
  const newBtn=h("form",{class:"newkey-form",onsubmit:async e=>{e.preventDefault();createBtn.disabled=true;fresh.textContent="";
   try{const k=await api("/api/keys",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:nameIn.value.trim()||"default"})});nameIn.value="";window.flisk?.("key_created");
-   fresh.append(h("div",{class:"card newkey"},h("b",{},"Copy this key now: it is shown once."),codeBlock(k.key),h("p",{style:"color:var(--mut);margin:12px 0 6px;font-size:13px"},"Try it in a terminal:"),codeBlock(curl(k.key),false,"bash"),h("p",{style:"margin:12px 0 0"},h("a",{href:"?section=usage"},ZH?"运行后，在“用量”中查看":"Ran it? See it arrive in Usage"))));first?.remove();tbl(await api("/api/keys"))}
+   fresh.append(h("div",{class:"card newkey"},h("b",{},"Copy this key now: it is shown once."),codeBlock(k.key),h("p",{style:"color:var(--mut);margin:12px 0 6px;font-size:13px"},"Try it in a terminal:"),codeBlock(curl(k.key),false,"bash"),h("p",{style:"margin:12px 0 0"},h("a",{href:"usage"},ZH?"运行后，在“用量”中查看":"Ran it? See it arrive in Usage"))));first?.remove();tbl(await api("/api/keys"))}
   catch(err){fresh.append(h("div",{class:"card",role:"alert",style:"border-color:var(--red);margin-bottom:14px"},T("Could not create the key: ")+err.message))}
   finally{createBtn.disabled=false}}},nameIn,createBtn);
  const tb=h("div");
@@ -492,7 +492,7 @@ async function keysView(){
  const first=ks.length?null:h("div",{class:"card newkey"},h("b",{},ZH?"三步得到第一个回答":"Your first answer in three steps"),
   h("ol",{style:"margin:10px 0 14px;padding-left:20px;line-height:1.9"},...(ZH?["创建密钥。","把给出的命令粘贴到终端并运行。","在“用量”中看到这次请求。"]:["Create your key.","Paste the command we give you into a terminal and run it.","See the request arrive in Usage."]).map(x=>h("li",{},x))),
   h("button",{class:"btn primary",type:"button",onclick:()=>newBtn.requestSubmit()},ZH?"创建我的密钥":"Create my key"));
- wrap.append(...(first?[first]:[]),h("div",{class:"row-actions"},h("p",{style:"color:var(--mut);margin:0"},(ZH?"最多 "+fmt((cfg.limits&&cfg.limits.maxKeys)||10)+" 个有效密钥。":"Up to "+fmt((cfg.limits&&cfg.limits.maxKeys)||10)+" active keys.")),newBtn),fresh,tb,h("p",{style:"margin-top:18px"},h("a",{class:"btn sm",href:"?section=integrations"},"Code for your SDK")));return wrap}
+ wrap.append(...(first?[first]:[]),h("div",{class:"row-actions"},h("p",{style:"color:var(--mut);margin:0"},(ZH?"最多 "+fmt((cfg.limits&&cfg.limits.maxKeys)||10)+" 个有效密钥。":"Up to "+fmt((cfg.limits&&cfg.limits.maxKeys)||10)+" active keys.")),newBtn),fresh,tb,h("p",{style:"margin-top:18px"},h("a",{class:"btn sm",href:"integrations"},"Code for your SDK")));return wrap}
 async function usageView(){
  const u=await api("/api/usage");
  const sum=k=>u.daily.reduce((a,d)=>a+d[k],0),stat=(name,value,about)=>h("div",{class:"card stat"},h("small",{},name),h("b",{},value),h("span",{},about));
@@ -509,7 +509,7 @@ function docsView(){const row=(a,b)=>h("tr",{},h("td",{class:"mono",style:"white
   row("Base URL",location.origin+"/v1"),row("Endpoints","POST /chat/completions, GET /models"),row("Auth","Authorization: Bearer <your key>"),
   row("Model",M()+T(": Qwen2.5-Coder 32B on Cloudflare Workers AI, with Flisk's rules and examples in front of every request"))))),
  h("h3",{style:"margin:0 0 10px;font-size:17px"},"Errors"),h("div",{class:"card",style:"padding:6px 10px"},h("table",{},h("tbody",{},...[["400","Another model name or empty messages (or streaming with flisk-wolf-vision)."],["401","Missing or revoked key."],["413",ZH?"请求体超过 "+((cfg.limits&&cfg.limits.maxBodyKb)||64)+" KB。":"Request body over "+((cfg.limits&&cfg.limits.maxBodyKb)||64)+" KB."],["429","Over the per-key rate or the shared daily limit (see the limits on the Overview page)."],["502","The model call failed; retry."]].map(([a,b])=>row(a,b))))),
- h("p",{style:"margin-top:18px"},h("a",{class:"btn sm",href:"?section=integrations"},"Code for your SDK")))}
+ h("p",{style:"margin-top:18px"},h("a",{class:"btn sm",href:"integrations"},"Code for your SDK")))}
 async function accountsCard(){const r=await api("/api/ai-accounts").catch(()=>null);if(!r)return null;const box=h("div",{class:"card",style:"margin-bottom:18px"});
  const draw=list=>box.replaceChildren(h("h3",{style:"margin:0 0 10px;font-size:17px"},"Your AI accounts"),h("table",{},h("tbody",{},...list.filter(a=>a.sign_in||a.connected).map(a=>h("tr",{},
   h("td",{},h("b",{},a.name),a.note?h("div",{style:"color:var(--mut);font-size:13px"},a.note):""),h("td",{},a.state==="connected"?"Connected":a.state==="waiting"?"Waiting for you at the provider":"Not connected"),
@@ -521,8 +521,12 @@ const VIEWS={model:["Your model",modelView],overview:["Overview",overview],useca
 // The Flisk side menu (flisk.si/assets/side.js): the pages of this console, and what is true of them now. It is for a signed-in person only.
 const PICTURES={overview:"flisk-inference",usecases:"library",keys:"login",model:"flisk-model",usage:"flisk-analytics",integrations:"connectors",docs:"doc"};
 const QUIET=["usecases","integrations","docs"];
-function sideMenu(signals={}){const now=new URLSearchParams(location.search).get("section"),section=VIEWS[now]?now:"overview";
- const row=([k,l])=>({label:T(l),picture:PICTURES[k],href:"?section="+k,current:k===section,...signals[k]});
+// Each page has its own path, relative so that /zh/ keeps its language (flisk-sh/.github ADR-0024).
+const pathOf=k=>k==="usecases"?"use-cases":k;
+const pageHere=()=>location.pathname.replace(/^\/(zh\/)?/,"");
+const sectionHere=()=>{const k=pageHere()==="use-cases"?"usecases":pageHere();return VIEWS[k]?k:"overview"};
+function sideMenu(signals={}){const section=sectionHere();
+ const row=([k,l])=>({label:T(l),picture:PICTURES[k],href:pathOf(k),current:k===section,...signals[k]});
  window.fliskMenu={rows:NAV.filter(([k])=>!QUIET.includes(k)).map(row),foot:NAV.filter(([k])=>QUIET.includes(k)).map(row),
   ...(status&&!status.ok?{alert:{title:T("Model offline"),about:T("Calls to it fail for now.")}}:{})};
  dispatchEvent(new Event("flisk:menu"))}
@@ -531,8 +535,8 @@ async function sideAnswers(){const [ks,u]=await Promise.all(["/api/keys","/api/u
  sideMenu({overview:status?{signal:T(status.ok?"Online":"Offline"),tone:status.ok?"good":"bad"}:{},keys:ks&&ks.length?{signal:String(ks.length)}:{},
   usage:today===null?{}:{signal:today+T("% left today"),tone:today<=10?"bad":today<=40?"warn":""}})}
 async function route(){
- const q=new URLSearchParams(location.search).get("section");const root=$("#root");root.textContent="";
- const section=VIEWS[q]?q:"overview";
+ const root=$("#root");root.textContent="";
+ const section=sectionHere();
  if(!me&&!["docs","usecases","integrations"].includes(section)){root.append(shell(section,"Sign in",loginView()));return}
  const [title,view]=VIEWS[section];root.append(shell(section,title,h("div",{class:"empty"},"Loading…")));
  try{const body=await view();$(".content",root).replaceChildren(...(cfg.beta&&section==="overview"?[betaNote()]:[]),body)}catch(e){$(".content",root).replaceChildren(h("div",{class:"card empty"},h("b",{},"Something went wrong"),e.message))}}

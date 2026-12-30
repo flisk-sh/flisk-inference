@@ -31,7 +31,7 @@ describe("/index.html redirect", () => {
 	});
 
 	it("still serves / with 200, including query strings", async () => {
-		for (const path of ["/", "/?section=keys"]) {
+		for (const path of ["/", "/keys"]) {
 			const res = await get(path);
 			expect(res.status).toBe(200);
 			expect((await res.text()).includes('<div id="root">')).toBe(true);
