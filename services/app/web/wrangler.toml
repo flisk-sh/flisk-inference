@@ -116,6 +116,13 @@ VISION_DAILY_REQUESTS = "50"
 binding = "TRACES"
 service = "flisk-traces"
 
+# How many tokens a person used, and on which model, goes to usage.flisk.si (src/usage.ts, flisk-sh/connectors ADR 0177). Counts only.
+[[services]]
+binding = "USAGE"
+service = "flisk-usage"
+entrypoint = "Intake"
+props = { app = "inference" }
+
 [ai]
 binding = "AI"
 
