@@ -24,6 +24,7 @@ import { voiceFrameResponse, voiceTryResponse } from "./voice-frame";
 import { withSecurityHeaders } from "./security-headers";
 import { callEvents, PERSON_LIMIT_HEADER, sendTrace, type TraceEnv } from "./trace";
 import { type AiBinding, parseModelfile, workersAiProbe, workersAiUpstream } from "./workers-ai";
+import { type UsageBinding, usageReporter } from "./usage";
 import { DEFAULT_VISION_BASE_MODELS, VISION_MODEL } from "./vision";
 
 interface Env {
@@ -41,10 +42,12 @@ interface Env {
   GROQ_API_KEY?: string; // POST /v1/guest/transcribe: faster Whisper, optional
   AI_SHARE_NEURONS?: string; // the ceiling over every Workers AI call of this service (ai-share.ts)
   STT_BASE_MODEL?: string; STT_DAILY_LIMIT?: string; STT_PER_LOGIN_DAILY_LIMIT?: string; // POST /v1/audio/transcribe (stt.ts): its own budget
+  USAGE?: UsageBinding; // Flisk Usage (usage.ts). Unset: nothing is told
   AI_LOGIN_OWNERS?: string; // GitHub logins that see the AI logins, "ann,bob" (ai-logins.ts). Unset: nobody
   FALLBACK_MODEL?: string; FALLBACK_BASE_MODEL?: string; FALLBACK_DAILY_LIMIT?: string; FALLBACK_DAILY_NEURONS?: string; // small fallback chat model with its own limits (src/fallback.ts)
 }
 type Bindings = Env & TraceEnv;
+const list = (names: string | undefined) => (names ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 
 // Workers AI neurons per token, [in, out], from Cloudflare's price list (neurons per million tokens / 1,000,000).
 // A base model missing here is counted at the dearest rate, so a new model can never overspend the allowance unseen.
@@ -75,7 +78,7 @@ export default {
     let res: Response;
     try {
       // account.flisk.si: a person downloads or deletes their data (src/person.ts).
-      res = (await personRoutes(req, env)) ?? (await handle(req, { ...env, AI: sharedAi(env.AI, env.DB, Number(env.AI_SHARE_NEURONS), (model) => RATES[model] ?? DEAREST) }));
+      res = (await personRoutes(req, env)) ?? (await handle(req, { ...env, AI: sharedAi(env.AI, env.DB, Number(env.AI_SHARE_NEURONS), (model) => RATES[model] ?? DEAREST) }, ctx && ((work) => ctx.waitUntil(work))));
     } catch (e) {
       const t = sendTrace(env, { route: new URL(req.url).pathname, kind: "error", why: `the Worker threw: ${String((e as Error)?.message ?? e).slice(0, 150)}`, ms: Date.now() - started });
       if (ctx) ctx.waitUntil(t); else await t;
@@ -90,7 +93,7 @@ export default {
   },
 };
 
-function handle(req: Request, env: Env): Promise<Response> {
+function handle(req: Request, env: Env, after?: (work: Promise<unknown>) => void): Promise<Response> {
   {
     // The public model list for Flisk apps: no key needed, nothing secret in it.
     if (req.method === "GET" && new URL(req.url).pathname === "/v1/catalog") return Promise.resolve(catalogResponse());
@@ -145,7 +148,9 @@ function handle(req: Request, env: Env): Promise<Response> {
       allowedLogins: (env.ALLOWED_LOGINS ?? "").split(",").map((x) => x.trim()).filter(Boolean),
       dailyLimit: Number(env.DAILY_LIMIT) || undefined,
       personLimit: Number(env.PERSON_DAILY_LIMIT) > 0 ? { perDay: Number(env.PERSON_DAILY_LIMIT), refuse: env.PERSON_LIMIT_REFUSES === "1",
-        ours: (env.OUR_ACCOUNTS ?? "").split(",").map((x) => x.trim()).filter(Boolean) } : undefined,
+        ours: list(env.OUR_ACCOUNTS) } : undefined,
+      usage: env.USAGE ? { report: usageReporter(env.USAGE, list(env.OUR_ACCOUNTS)), models: { [env.PUBLIC_MODEL]: env.MODEL, ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: chatBase ?? env.MODEL } : {}),
+        ...(largeBase ? { [env.LARGE_MODEL as string]: largeBase } : {}), ...(fallback ? { [fallback.publicModel]: fallback.baseModel } : {}), ...(env.AGENT_MODEL && env.AGENT_BASE_MODEL ? { [env.AGENT_MODEL]: env.AGENT_BASE_MODEL } : {}) } } : undefined,
       sponsorUrl: env.SPONSOR_URL || undefined,
       dailyNeurons: Number(env.DAILY_NEURONS) ? { budget: Number(env.DAILY_NEURONS), perInputToken, perOutputToken,
         models: { ...(env.CHAT_MODEL && chatBase ? { [env.CHAT_MODEL]: { perInputToken: chatIn, perOutputToken: chatOut, maxOutputTokens: CHAT_MAX_TOKENS } } : {}),
@@ -171,6 +176,6 @@ function handle(req: Request, env: Env): Promise<Response> {
       indexHtml: async () => (await env.ASSETS.fetch(new Request(new URL("/index.html", env.PUBLIC_URL)))).text(),
       homeHtml: async () => (await env.ASSETS.fetch(new Request(new URL("/home.html", env.PUBLIC_URL)))).text(),
     });
-    return portal.fetch(req);
+    return portal.fetch(req, after);
   }
 }

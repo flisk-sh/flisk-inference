@@ -23,9 +23,12 @@ import { zhHome } from "./home-zh";
 import { answerImage, visionCheck, visionCompletion, type VisionCounter } from "./vision";
 import type { ServicePerson } from "./service-callers";
 import { type SttStore, sttError, STT_PATHS } from "./stt";
+import { BACKUP_HEADER } from "./backup";
+import type { UsedModel } from "./usage";
 import { answerChoices, choiceError, parseChoicesRequest, type ChoicesConfig } from "./choices";
 
 export interface GithubUser { id: number | string; login: string; name?: string | null; avatar_url?: string }
+type After = (work: Promise<unknown>) => void;
 export interface PortalOptions {
   name?: string;                      // product name shown in the console
   publicUrl: string;                  // the address people use, no trailing slash
@@ -79,6 +82,8 @@ export interface PortalOptions {
   guest?: { handle(req: Request): Promise<Response> };
   // POST /v1/guest/transcribe (guest-speech.ts): speech to text without a key, with its own limits. Missing: the same.
   guestSpeech?: { handle(req: Request): Promise<Response> };
+  // Tells Flisk Usage what each answered call used (usage.ts). `models` gives the model that runs behind a public name. Missing: nothing is told.
+  usage?: { report(used: UsedModel): Promise<void>; models: Record<string, string> };
   ratePerMinute?: number;             // per API key
   maxActiveKeys?: number;             // per user
   allowedLogins?: string[];           // only these GitHub logins may sign in (case-insensitive); empty or missing: anyone
@@ -247,7 +252,16 @@ export function createPortal(opts: PortalOptions) {
   // The fallback chat model (opts.fallback). Its per-minute counter is `fallbackRate`, apart from `rate`, and its daily count and
   // neurons are its own (Store.fallbackToday / fallbackUse), so it never adds to the shared totals and Wolf never counts here.
   const fallbackRate = new Map<string, number[]>();
-  async function fallbackChat(keyId: string, parsed: Record<string, unknown>, fb: NonNullable<PortalOptions["fallback"]>): Promise<Response> {
+  type Tokens = { prompt_tokens?: number; completion_tokens?: number } | undefined;
+  // After an answer. `publicName`: undefined when a backup answered, so it is not priced as a model that did not run.
+  // Nobody waits for it: `after` keeps the Worker alive until it is sent.
+  const told = (after: After, used: UsedModel) => { if (opts.usage) after(opts.usage.report(used)); };
+  const tellUsage = (after: After, userId: string, u: Tokens, publicName: string | undefined) => {
+    const models = opts.usage?.models ?? {};
+    const model = publicName !== undefined && Object.hasOwn(models, publicName) ? models[publicName] : undefined;
+    told(after, { userId, input: u?.prompt_tokens, output: u?.completion_tokens, model, provider: publicName === undefined ? "backup" : "workers-ai" });
+  };
+  async function fallbackChat(after: After, keyId: string, userId: string, parsed: Record<string, unknown>, fb: NonNullable<PortalOptions["fallback"]>): Promise<Response> {
     const now = Date.now();
     const recent = (fallbackRate.get(keyId) ?? []).filter((t) => now - t < 60_000);
     if (recent.length >= ratePerMinute) return json(429, { error: { message: `rate limit: ${ratePerMinute} requests per minute` } }, IN_A_MINUTE);
@@ -264,20 +278,22 @@ export function createPortal(opts: PortalOptions) {
     // A failed call is not counted, as for the other models.
     if (!up.ok) return new Response(await up.text(), { status: up.status, headers: answerHeaders(up) });
     const spent = (u: { prompt_tokens?: number; completion_tokens?: number } | undefined) => (u?.prompt_tokens ?? 0) * fb.perInputToken + (u?.completion_tokens ?? 0) * fb.perOutputToken;
+    const ran = up.headers.has(BACKUP_HEADER) ? undefined : fb.publicModel;
     if (up.body && (up.headers.get("content-type") ?? "").includes("text/event-stream")) {
-      return new Response(meterStream(up.body, (u) => opts.store.fallbackUse(keyId, day, spent(u))), { headers: SSE_HEADERS });
+      return new Response(meterStream(up.body, async (u) => { await opts.store.fallbackUse(keyId, day, spent(u)); tellUsage(after, userId, u, ran); }), { headers: SSE_HEADERS });
     }
     const text = await up.text();
     let usage: { prompt_tokens?: number; completion_tokens?: number } | undefined;
     try { usage = (JSON.parse(text) as { usage?: typeof usage }).usage; } catch { /* not JSON: count the request only */ }
     await opts.store.fallbackUse(keyId, day, spent(usage));
+    tellUsage(after, userId, usage, ran);
     return new Response(text, { headers: { "content-type": "application/json" } });
   }
 
   // A cross-site page cannot set a same-origin Origin header; SameSite=Lax cookies cover the rest.
   const sameOrigin = (req: Request) => !req.headers.get("origin") || req.headers.get("origin") === opts.publicUrl;
 
-  async function handle(req: Request): Promise<Response> {
+  async function handle(req: Request, after: After): Promise<Response> {
     await ready;
     const url = new URL(req.url);
     const path = url.pathname;
@@ -543,6 +559,7 @@ export function createPortal(opts: PortalOptions) {
         const r = await opts.agent.run(parsed, AbortSignal.timeout(120_000));
         if (!r.ok) return anthropicError(r.status, r.message, "api_error");
         await opts.store.recordUse(key.id, day, { input: r.usage.prompt_tokens, output: r.usage.completion_tokens, neurons: 0, own: true });
+        tellUsage(after, key.userId, r.usage, r.backup ? undefined : String(r.message.model));
         return parsed.stream === true ? messageAsEvents(r.message) : json(200, r.message);
       }
       // An image (or the vision model's name) on chat: answered by vision.ts with its own limits. Checked before the chat limits, so a
@@ -565,13 +582,14 @@ export function createPortal(opts: PortalOptions) {
           const answer = await answerImage(v.ai, v.models, check.request);
           if (!answer) return json(503, { error: { message: "no image model answered; try again later", type: "api_error" } });
           await opts.store.recordUse(key.id, day, { input: answer.usage.prompt_tokens, output: answer.usage.completion_tokens, neurons: 0, own: true });
+          told(after, { userId: key.userId, input: answer.usage.prompt_tokens, output: answer.usage.completion_tokens, model: answer.model, provider: "workers-ai" });
           return json(200, visionCompletion(answer));
         }
       }
       // The fallback model is answered and counted apart, before the shared limits below (which Wolf uses). Other models pass through.
       if (opts.fallback && req.method === "POST" && path === "/v1/chat/completions") {
         const peek = await readJson(req.clone());
-        if (peek.model === opts.fallback.publicModel) return fallbackChat(key.id, peek, opts.fallback);
+        if (peek.model === opts.fallback.publicModel) return fallbackChat(after, key.id, key.userId, peek, opts.fallback);
       }
       if (req.method === "GET" && path === "/v1/models" && opts.allowedModels?.length)
         return json(200, { object: "list", data: opts.allowedModels.map((id) => ({ id, object: "model", owned_by: opts.name ?? "portal" })) });
@@ -592,6 +610,8 @@ export function createPortal(opts: PortalOptions) {
         if ((await opts.store.choicesToday(today)) >= opts.choices.dailyLimit) return choiceError(429, "budget_exhausted", `the choices daily limit of ${opts.choices.dailyLimit} calls is used up; it resets at 00:00 UTC`, untilMidnight(now));
         const out = await answerChoices(opts.choices, parsed.value);
         if (out.used) await opts.store.recordUse(key.id, today, { input: out.used.input, output: out.used.output, neurons: 0, choice: true });
+        // A failed call is counted above, against the budget, but it used no tokens that anybody knows of.
+        if (out.used?.input || out.used?.output) told(after, { userId: key.userId, ...out.used, model: opts.choices.model, provider: "workers-ai" });
         return out.res;
       }
       // A person who saved their own provider runs on that account: it is theirs to pay for, so the shared daily limit and the
@@ -611,6 +631,7 @@ export function createPortal(opts: PortalOptions) {
         let u: { prompt_tokens?: number; completion_tokens?: number } | undefined;
         try { u = (JSON.parse(out) as { usage?: typeof u }).usage; } catch { /* count the request only */ }
         if (res.ok) await opts.store.recordUse(key.id, today, { input: u?.prompt_tokens ?? 0, output: u?.completion_tokens ?? 0, neurons: 0, own: true });
+        if (res.ok) told(after, { userId: key.userId, input: u?.prompt_tokens, output: u?.completion_tokens, model: saved.model, provider: saved.provider, own: true });
         if (wantsStream && res.ok) { try { return sendStream(wholeAsChunks(JSON.parse(out))); } catch { /* send it as it came */ } }
         return new Response(out, { status: res.status, headers: answerHeaders(res) });
       }
@@ -625,12 +646,14 @@ export function createPortal(opts: PortalOptions) {
       let body: string | undefined;
       let wantsStream = false;
       let price = opts.dailyNeurons;
+      let asked = "";
       if (req.method === "POST") {
         const parsed = await readJson(req);
         if (co) parsed.stream = true;
         wantsStream = parsed.stream === true;
         if (opts.allowedModels?.length && !opts.allowedModels.includes(String(parsed.model))) return json(400, { error: { message: `model must be one of: ${opts.allowedModels.join(", ")}` } });
         body = JSON.stringify(parsed);
+        asked = String(parsed.model);
         if (opts.dailyNeurons && !spill) {
           // Refuse before the call when this one could cross the budget: about 4 characters a token in, the full output cap out.
           const own = Object.hasOwn(opts.dailyNeurons.models ?? {}, String(parsed.model)) ? opts.dailyNeurons.models?.[String(parsed.model)] : undefined;
@@ -646,6 +669,7 @@ export function createPortal(opts: PortalOptions) {
         }
       }
       if (spill) price = undefined; // the overflow upstream costs no Workers AI neurons
+      let overflowed = spill;
       const upstreamFn = spill && opts.overflow ? opts.overflow.upstream : upstream;
       // The person's own part of the free requests, last of the checks: a request that the shared limits refuse does not count.
       const counted = opts.personLimit && req.method === "POST" ? await countPerson(key.userId, today, opts.personLimit) : "free";
@@ -656,6 +680,7 @@ export function createPortal(opts: PortalOptions) {
         // Other Workers share the account's allowance, so it can run out while this portal's own budget still has room.
         if (first.status !== 429 || spill || !canSpill || !opts.overflow || req.method !== "POST") return first;
         price = undefined;
+        overflowed = true;
         return opts.overflow.upstream(path, init());
       };
       const callUpstream = async () => {
@@ -676,7 +701,7 @@ export function createPortal(opts: PortalOptions) {
       const spent = (u: { prompt_tokens?: number; completion_tokens?: number } | undefined) => (price ? (u?.prompt_tokens ?? 0) * price.perInputToken + (u?.completion_tokens ?? 0) * price.perOutputToken : 0);
       if (up.ok && up.body && (up.headers.get("content-type") ?? "").includes("text/event-stream")) {
         // Words are passed on as they come; the call is counted when the stream ends.
-        const count = async (u: { prompt_tokens?: number; completion_tokens?: number }) => { await opts.store.recordUse(key.id, today, { input: u.prompt_tokens ?? 0, output: u.completion_tokens ?? 0, neurons: spent(u) }); };
+        const count = async (u: { prompt_tokens?: number; completion_tokens?: number }) => { await opts.store.recordUse(key.id, today, { input: u.prompt_tokens ?? 0, output: u.completion_tokens ?? 0, neurons: spent(u) }); tellUsage(after, key.userId, u, overflowed ? undefined : asked); };
         return sendStream(meterStream(up.body, count));
       }
       const text = await up.text();
@@ -686,6 +711,7 @@ export function createPortal(opts: PortalOptions) {
         // Add this call to the counters. Nothing is read first and nothing is written back whole, so a key revoked or
         // created while the (slow) model call ran is left alone.
         await opts.store.recordUse(key.id, today, { input: usage?.prompt_tokens ?? 0, output: usage?.completion_tokens ?? 0, neurons: spent(usage) });
+        if (req.method === "POST") tellUsage(after, key.userId, usage, overflowed ? undefined : asked);
         if (wantsStream) { try { return sendStream(wholeAsChunks(JSON.parse(text))); } catch { /* send it as it came */ } }
       }
       return new Response(text, { status: up.status, headers: answerHeaders(up) });
@@ -711,8 +737,9 @@ export function createPortal(opts: PortalOptions) {
   }
 
   return {
-    fetch: async (req: Request): Promise<Response> => {
-      try { return await handle(req); }
+    // `after`: takes work that goes on once the answer is sent (a Worker's waitUntil). A server that keeps running needs none.
+    fetch: async (req: Request, after: After = () => {}): Promise<Response> => {
+      try { return await handle(req, after); }
       catch (e) {
         const status = (e as { status?: number }).status;
         if (status === 413) return json(413, { error: "body too large" });

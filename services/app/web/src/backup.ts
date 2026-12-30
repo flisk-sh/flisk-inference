@@ -13,6 +13,8 @@ const LIST_MS = 25_000; // one silent request must not use up the whole call
 const TOTAL_MS = 45_000; // all of them together: chat waits 60 s for us, and then asks backups of its own (docs/adr/0007)
 /** On the 503 of a busy backup: a free model that is busy is a limit, not a fault of this service, and the traces say so. */
 export const BUSY_HEADER = "x-flisk-busy";
+/** On an answer of withBackup that the backup gave: another model ran than the one it is named after. */
+export const BACKUP_HEADER = "x-flisk-backup";
 type Upstream = (path: string, init: RequestInit) => Promise<Response>;
 
 export const modelList = (names: string | undefined, fallback = "google/gemma-4-31b-it:free") =>
@@ -58,6 +60,10 @@ export function freeBackup(opts: { key: string; models: string[]; publicModel: s
 export function withBackup(primary: Upstream, backup: Upstream | undefined): Upstream {
   return async (path, init) => {
     const res = await primary(path, init);
-    return res.status === 429 && backup ? backup(path, init) : res;
+    if (res.status !== 429 || !backup) return res;
+    const answer = await backup(path, init);
+    const headers = new Headers(answer.headers);
+    headers.set(BACKUP_HEADER, "1");
+    return new Response(answer.body, { status: answer.status, headers });
   };
 }
