@@ -9,6 +9,7 @@ export const llmsTxt = (publicUrl: string) => `# Flisk Inference
 All calls take the key as a Bearer token. Base URL: ${publicUrl}/v1
 
 - POST /v1/chat/completions and GET /v1/models: chat. flisk-wolf writes and repairs Flisk service.json files; flisk-wolf-chat is for general chat.
+- GET /v1/ai-accounts, POST /providers/{provider}/v1/chat/completions: the person's own account at OpenRouter, OpenCode and others, with the same key.
 - POST /v1/messages: Anthropic Messages API.
 - POST /v1/guest/messages: the same format with no key, for Flisk apps. Text only, small, with a daily limit. \`model\` is ignored: every answer comes from flisk-wolf-agent, a public name for whichever free model answers.
 - POST /v1/guest/transcribe: speech to text with no key, for Flisk apps. Up to 15 seconds of WAV, with a daily limit.

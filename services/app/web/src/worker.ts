@@ -42,6 +42,7 @@ interface Env {
   GROQ_API_KEY?: string; // POST /v1/guest/transcribe: faster Whisper, optional
   AI_SHARE_NEURONS?: string; // the ceiling over every Workers AI call of this service (ai-share.ts)
   STT_BASE_MODEL?: string; STT_DAILY_LIMIT?: string; STT_PER_LOGIN_DAILY_LIMIT?: string; // POST /v1/audio/transcribe (stt.ts): its own budget
+  AI_ACCOUNTS_KEY?: string; // seals the AI accounts (ai-accounts.ts). Made once by flisk-sh/secrets, never replaced. Unset: no accounts
   USAGE?: UsageBinding; USAGE_CHAT?: UsageBinding; // Flisk Usage (usage.ts). Unset: nothing is told
   AI_LOGIN_OWNERS?: string; // GitHub logins that see the AI logins, "ann,bob" (ai-logins.ts). Unset: nobody
   FALLBACK_MODEL?: string; FALLBACK_BASE_MODEL?: string; FALLBACK_DAILY_LIMIT?: string; FALLBACK_DAILY_NEURONS?: string; // small fallback chat model with its own limits (src/fallback.ts)
@@ -158,6 +159,7 @@ function handle(req: Request, env: Env, after?: (work: Promise<unknown>) => void
       overflow: gw || env.OPENAI_API_KEY ? { dailyLimit: gw?.dailyLimit ?? (Number(env.OPENAI_DAILY_LIMIT) || 100),
         upstream: openaiUpstream({ key: gw?.key ?? env.OPENAI_API_KEY as string, model: gw?.model ?? (env.OPENAI_MODEL || "gpt-4o-mini"), publicModel: env.PUBLIC_MODEL, ...(gw ? { url: gw.url, tokenParam: gw.tokenParam } : {}),
           preludes: { [env.PUBLIC_MODEL]: parseModelfile(modelfile), ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: [] } : {}), ...(largeBase ? { [env.LARGE_MODEL as string]: [] } : {}) } }) } : backup ? { dailyLimit: Number(env.BACKUP_DAILY_LIMIT) || 100, upstream: backup.upstream } : undefined,
+      accountsKey: env.AI_ACCOUNTS_KEY || undefined,
       ownProviders: { publicModel: env.PUBLIC_MODEL, preludes: { [env.PUBLIC_MODEL]: parseModelfile(modelfile), ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: [] } : {}), ...(largeBase ? { [env.LARGE_MODEL as string]: [] } : {}) } },
       agent: agentRun ? { run: agentRun, dailyLimit: Number(env.AGENT_DAILY_LIMIT) || 500, maxBody: 8 * 1024 * 1024 } : undefined,
       guest: agentRun && Number(env.GUEST_DAILY_REQUESTS) > 0 ? createGuest({ run: agentRun, counter: d1GuestCounter(env.DB), secret: () => env.SESSION_SECRET, dailyLimit: Number(env.GUEST_DAILY_LIMIT) || 40, totalLimit: Number(env.GUEST_DAILY_REQUESTS),

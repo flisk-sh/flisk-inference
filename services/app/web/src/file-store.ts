@@ -4,6 +4,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { AccountRow } from "./ai-accounts";
 import type { Db, ProviderRow, Store } from "./portal";
 
 export function fileStore(dataDir: string): Store {
@@ -18,6 +19,7 @@ export function fileStore(dataDir: string): Store {
     chain = run.catch(() => undefined);
     return run;
   };
+  const isRow = (userId: string, provider: string, waiting: boolean, rev?: string) => (r: AccountRow) => r.userId === userId && r.provider === provider && r.waiting === waiting && (rev === undefined || r.rev === rev);
   return {
     async load(): Promise<Db> { await chain; return read(); },
     putUser: (u) => tx((db) => { db.users[u.id] = { ...u, created: db.users[u.id]?.created ?? u.created }; }),
@@ -26,6 +28,18 @@ export function fileStore(dataDir: string): Store {
     async getProvider(userId) { await chain; return ((read() as Db & { providers?: Record<string, ProviderRow> }).providers ?? {})[userId] ?? null; },
     putProvider: (row) => tx((db) => { ((db as Db & { providers?: Record<string, ProviderRow> }).providers ??= {})[row.userId] = row; }),
     deleteProvider: (userId) => tx((db) => { delete (db as Db & { providers?: Record<string, ProviderRow> }).providers?.[userId]; }),
+    async loginOf(userId) { await chain; return read().users[userId]?.login ?? null; },
+    async accounts(userId) { await chain; return (read().accounts ?? []).filter((r) => r.userId === userId); },
+    putAccount: (row, was) => tx((db) => {
+      const rows = (db.accounts ??= []), at = rows.findIndex(isRow(row.userId, row.provider, row.waiting));
+      if (was !== undefined && rows[at]?.rev !== was) return false;
+      rows.splice(at < 0 ? rows.length : at, 1, row);
+      return true;
+    }),
+    deleteAccount: (userId, provider, waiting, rev) => tx((db) => {
+      const gone = isRow(userId, provider, waiting, rev);
+      db.accounts = (db.accounts ?? []).filter((r) => !gone(r));
+    }),
     async sttUsage(day, userId) {
       await chain;
       const per = read().stt?.[day] ?? {};

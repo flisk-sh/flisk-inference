@@ -1,6 +1,7 @@
 // The description of the API for tools and models: /openapi.json (OpenAPI 3.1). The calls that follow OpenAI's or Anthropic's format
 // name only the fields used here, and let others through. tests/openapi.test.ts compares it with the routes and with the examples
 // in docs/api-contracts.md. Daily limits are settings (wrangler.toml), so no number of them is written here.
+import { ACCOUNT_PROVIDERS } from "./ai-accounts";
 import { CHOICES_MAX_QUESTIONS, CHOICES_MAX_STATE, CHOICES_PUBLIC_MODEL } from "./choices";
 import { GUEST_MAX_BODY, GUEST_MAX_TOKENS, MAX_MESSAGES } from "./guest";
 import { GUEST_SPEECH_MAX_SECONDS } from "./guest-speech";
@@ -36,6 +37,10 @@ const CHAT_MESSAGE = object({
   content: { description: "Text. A list of parts only to ask about a picture: one image_url part with a data: URL (PNG, JPEG or WebP), and one text part if you like.", oneOf: [{ type: "string" }, list({ type: "object" })] },
 }, { open: true });
 const USAGE = object({ prompt_tokens: { type: "integer" }, completion_tokens: { type: "integer" }, total_tokens: { type: "integer" } }, { optional: ["total_tokens"], open: true });
+
+const PROVIDER: Json = { name: "provider", in: "path", required: true, schema: { enum: Object.keys(ACCOUNT_PROVIDERS) } };
+/** What a call on an own account can also answer. */
+const OWN = { 401: NO_KEY, 403: problem("The account is not connected, or has to be connected again (`not_connected`)."), 404: problem("There is no such provider."), 429: TOO_MUCH, 502: problem("The provider did not answer."), 503: problem("The provider did not renew the sign-in.") };
 
 const transcribe = (operationId: string, more: string) => ({
   post: {
@@ -126,6 +131,44 @@ export const openapi = (origin: string) => ({
         description: "About four characters a token. No model is asked, and it does not count as a call.",
         requestBody: takes(object({ messages: list(MESSAGE) }, { open: true })),
         responses: { 200: gives("The estimate.", object({ input_tokens: { type: "integer" } })), 400: problem("The body is not JSON."), 401: NO_KEY, 413: problem("The body is too large.") },
+      },
+    },
+    "/v1/ai-accounts": {
+      get: {
+        operationId: "listAiAccounts",
+        summary: "The AI providers a person can use with their own account, and which are connected",
+        description: "To connect one, open its `connect` address in the person's browser, then call this again until `state` is `connected`. No login or key of a provider is ever in the answer.",
+        responses: { 200: gives("Every provider, in the order to show.", object({ object: { const: "list" }, data: list(ref("AiAccount")) })), 401: NO_KEY, 403: problem("This key answers other people.") },
+      },
+    },
+    "/v1/ai-accounts/{provider}": {
+      delete: {
+        operationId: "disconnectAiAccount",
+        summary: "Disconnect an AI account",
+        parameters: [PROVIDER],
+        responses: {
+          200: gives("We forgot it.", object({ ended: { type: "boolean", description: "true when the login does not work at the provider any more. false: the person ends it at `manage`." }, manage: maybe("string") })),
+          401: NO_KEY, 403: problem("This key answers other people."), 404: problem("There is no such provider."),
+        },
+      },
+    },
+    "/providers/{provider}/v1/models": {
+      get: {
+        operationId: "listProviderModels",
+        summary: "The models of one provider, on the person's own account",
+        description: "The provider's own answer, unchanged.",
+        parameters: [PROVIDER],
+        responses: { 200: gives("The provider's list.", { type: "object" }), ...OWN },
+      },
+    },
+    "/providers/{provider}/v1/chat/completions": {
+      post: {
+        operationId: "createProviderChatCompletion",
+        summary: "Answer a chat on the person's own account at a provider",
+        description: "OpenAI's Chat Completions, sent to the provider as it is, with tools, pictures and streams, up to 4 MB. `model` is the provider's own name. It does not use the free limits. Other answers of the provider, such as 400 or 402, pass through.",
+        parameters: [PROVIDER],
+        requestBody: takes(object({ model: { type: "string" }, messages: list({ type: "object" }) }, { open: true })),
+        responses: { 200: { description: "The answer.", content: { ...jsonOf({ type: "object" }), "text/event-stream": { schema: words("The provider's stream, when `stream` is true.") } } }, 400: problem("The body is not JSON or names no model."), 413: problem("The body is too large."), ...OWN },
       },
     },
     "/v1/choices": {
@@ -279,6 +322,17 @@ export const openapi = (origin: string) => ({
         tags: list({ type: "string" }),
         new: { type: "boolean" },
       }, { optional: ["new"] }),
+      AiAccount: object({
+        provider: { type: "string" },
+        name: { type: "string" },
+        sign_in: { type: "boolean", description: "true: connected with one press. false: the person pastes a key on the page that `connect` opens." },
+        state: { enum: ["none", "waiting", "connected"], description: "waiting: a sign-in at the provider is not finished." },
+        connected: { type: "boolean", description: "true also while the person connects again." },
+        since: words("When it was connected. It changes when the person connects again."),
+        connect: words("The page to open in the person's browser."),
+        base_url: words("The base address for a program that speaks OpenAI's format, with the Flisk key."),
+        note: words("One thing to know before connecting."),
+      }, { optional: ["note", "since"] }),
       BrowserModel: object({
         id: { type: "string" },
         name: { type: "string" },
