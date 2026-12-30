@@ -405,6 +405,8 @@ export function createPortal(opts: PortalOptions) {
     const notListed = (login: string) => infoPage(opts.name ?? "Portal", "Private preview", `@${login} is not on the list yet. ${opts.name ?? "Portal"} is open to a few people while it is tested.`, ["Back to the site", "/"], 403);
     const listed = (login: string) => !opts.allowedLogins?.length || opts.allowedLogins.some((l) => l.toLowerCase() === login.toLowerCase());
     if (path === "/keys") return redirect("/?section=keys");
+    // The one address of usage on every Flisk site (flisk-sh/.github ADR-0022).
+    if (path === "/usage") return redirect("/?section=usage");
     if (isSignIn(path) && opts.login) return auth.start(req, sessionEnv(), { next: "/?section=keys" });
     if (path === "/auth/done" && opts.login) {
       const env = sessionEnv();
