@@ -42,7 +42,7 @@ interface Env {
   GROQ_API_KEY?: string; // POST /v1/guest/transcribe: faster Whisper, optional
   AI_SHARE_NEURONS?: string; // the ceiling over every Workers AI call of this service (ai-share.ts)
   STT_BASE_MODEL?: string; STT_DAILY_LIMIT?: string; STT_PER_LOGIN_DAILY_LIMIT?: string; // POST /v1/audio/transcribe (stt.ts): its own budget
-  USAGE?: UsageBinding; // Flisk Usage (usage.ts). Unset: nothing is told
+  USAGE?: UsageBinding; USAGE_CHAT?: UsageBinding; // Flisk Usage (usage.ts). Unset: nothing is told
   AI_LOGIN_OWNERS?: string; // GitHub logins that see the AI logins, "ann,bob" (ai-logins.ts). Unset: nobody
   FALLBACK_MODEL?: string; FALLBACK_BASE_MODEL?: string; FALLBACK_DAILY_LIMIT?: string; FALLBACK_DAILY_NEURONS?: string; // small fallback chat model with its own limits (src/fallback.ts)
 }
@@ -149,7 +149,7 @@ function handle(req: Request, env: Env, after?: (work: Promise<unknown>) => void
       dailyLimit: Number(env.DAILY_LIMIT) || undefined,
       personLimit: Number(env.PERSON_DAILY_LIMIT) > 0 ? { perDay: Number(env.PERSON_DAILY_LIMIT), refuse: env.PERSON_LIMIT_REFUSES === "1",
         ours: list(env.OUR_ACCOUNTS) } : undefined,
-      usage: env.USAGE ? { report: usageReporter(env.USAGE, list(env.OUR_ACCOUNTS)), models: { [env.PUBLIC_MODEL]: env.MODEL, ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: chatBase ?? env.MODEL } : {}),
+      usage: env.USAGE ? { report: usageReporter(env.USAGE, list(env.OUR_ACCOUNTS), undefined, env.USAGE_CHAT), models: { [env.PUBLIC_MODEL]: env.MODEL, ...(env.CHAT_MODEL ? { [env.CHAT_MODEL]: chatBase ?? env.MODEL } : {}),
         ...(largeBase ? { [env.LARGE_MODEL as string]: largeBase } : {}), ...(fallback ? { [fallback.publicModel]: fallback.baseModel } : {}), ...(env.AGENT_MODEL && env.AGENT_BASE_MODEL ? { [env.AGENT_MODEL]: env.AGENT_BASE_MODEL } : {}) } } : undefined,
       sponsorUrl: env.SPONSOR_URL || undefined,
       dailyNeurons: Number(env.DAILY_NEURONS) ? { budget: Number(env.DAILY_NEURONS), perInputToken, perOutputToken,

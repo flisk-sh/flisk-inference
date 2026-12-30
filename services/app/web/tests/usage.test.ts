@@ -19,13 +19,14 @@ async function make(over: Partial<PortalOptions> = {}, report?: (r: UsageReport[
   for (const [id, userId] of [["mine", "7"], ["app", "99"], ["preview", "bootstrap"]])
     await store.addKey({ id, userId, name: id, hash: createHash("sha256").update(id).digest("hex"), prefix: "p", last4: "4444", created: "", lastUsed: null, requests: 0, input: 0, output: 0, revoked: false });
   const told: UsageReport[] = [];
+  const asChat: UsageReport[] = [];
   const binding = { report: report ?? (async (r: UsageReport[]) => { told.push(...r); return { ok: true }; }) };
   const later: Promise<unknown>[] = [];
-  const portal = createPortal({ publicUrl: "http://portal.test", store, allowedModels: ["flisk-wolf", "flisk-lite"], indexHtml: () => "", upstream: async () => answer(), usage: { report: usageReporter(binding, ["99"], 50), models: MODELS }, ...over });
-  const post = (key: string, path: string, body: object) => portal.fetch(new Request(`http://portal.test${path}`, { method: "POST", headers: { authorization: `Bearer ${key}` }, body: JSON.stringify(body) }), (work) => { later.push(work); });
+  const portal = createPortal({ publicUrl: "http://portal.test", store, allowedModels: ["flisk-wolf", "flisk-lite"], indexHtml: () => "", upstream: async () => answer(), usage: { report: usageReporter(binding, ["99"], 50, { report: async (r) => { asChat.push(...r); return { ok: true }; } }), models: MODELS }, ...over });
+  const post = (key: string, path: string, body: object, headers: Record<string, string> = {}) => portal.fetch(new Request(`http://portal.test${path}`, { method: "POST", headers: { authorization: `Bearer ${key}`, ...headers }, body: JSON.stringify(body) }), (work) => { later.push(work); });
   const chat = (key = "mine", body: object = {}) => post(key, "/v1/chat/completions", { model: "flisk-wolf", messages: [{ role: "user", content: "my secret words" }], ...body });
   const short = () => told.map((r) => [r.person, r.meter, r.amount, r.model, r.provider, r.pays]);
-  return { store, later, told, short, chat, post };
+  return { store, later, told, asChat, short, chat, post };
 }
 
 describe("what Flisk Usage is told", () => {
@@ -45,6 +46,25 @@ describe("what Flisk Usage is told", () => {
     const w = await make();
     await w.chat("app"); await w.chat("preview");
     expect(w.told.map((r) => r.person)).toEqual([undefined, undefined, undefined, undefined]);
+  });
+  it("an answer of Flisk Chat for the person it names, once and as Chat's", async () => {
+    const w = await make();
+    const ask = (key: string, forWhom: string) => w.post(key, "/v1/chat/completions", { model: "flisk-wolf", messages: [{ role: "user", content: "hi" }] }, { "x-flisk-usage-for": forWhom });
+    await ask("app", "chat:42"); await ask("app", "chat:");
+    expect(w.asChat.map((r) => [r.person, r.meter, r.amount, r.model])).toEqual([[42, "tokens_in", 12, "@cf/base/wolf"], [42, "tokens_out", 5, "@cf/base/wolf"], [undefined, "tokens_in", 12, "@cf/base/wolf"], [undefined, "tokens_out", 5, "@cf/base/wolf"]]);
+    expect(w.told).toEqual([]);
+    // Another person's key cannot write into somebody's numbers, and a name that is no number is nobody.
+    await ask("mine", "chat:42"); await ask("app", "chat:4x");
+    expect(w.asChat).toHaveLength(4);
+    expect(w.told.map((r) => r.person)).toEqual([7, 7, undefined, undefined]);
+  });
+  it("a person in Chat never pays for the provider that our account saved", async () => {
+    const got: UsageReport[] = [];
+    const chat = { report: async (r: UsageReport[]) => { got.push(...r); return { ok: true }; } };
+    const report = usageReporter(chat, ["99"], 50, chat);
+    await report({ userId: "99", for: "chat:42", input: 1, provider: "openai", own: true });
+    await report({ userId: "7", for: "chat:42", input: 1, provider: "openai", own: true });
+    expect(got.map((r) => [r.person, r.pays])).toEqual([[42, "flisk"], [7, "own_account"]]);
   });
   it("no model when the backup answered, so it gets no wrong price", async () => {
     const over = await make({ upstream: async () => new Response("{}", { status: 429 }), dailyLimit: 5, overflow: { dailyLimit: 5, upstream: async () => answer() } });
