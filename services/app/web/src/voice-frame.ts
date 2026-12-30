@@ -67,7 +67,7 @@ iframe{border:0;width:0;height:0;position:absolute}iframe.tap{position:static;wi
 [hidden]{display:none!important}
 </style></head><body>
 <main id="main"><h1>Talk, and it types</h1><p>Press the microphone and say something. The words appear in the box, and you can change them.</p>
-<div class="box"><input id="q" aria-label="Your words" placeholder="Your words appear here" autocomplete="off"><button id="mic" type="button" aria-label="Talk" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg></button></div>
+<div class="box"><input id="q" aria-label="Your words" placeholder="Your words appear here" autocomplete="off" autofocus><button id="mic" type="button" aria-label="Talk" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg></button></div>
 <div id="say" role="status"></div>
 <div id="frame"></div>
 <label>Language<select id="lang">${Object.keys(files.languages).sort((a, b) => (NAMES[a] ?? a).localeCompare(NAMES[b] ?? b)).map((l) => `<option value="${l}">${NAMES[l] ?? l}</option>`).join("")}</select></label>
