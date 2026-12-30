@@ -7,6 +7,7 @@ import { GUEST_PATH } from "./guest";
 import { GUEST_SPEECH_PATH } from "./guest-speech";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { fliskSession } from "./flisk-session.js";
+import { type AccountRow, type AccountStore, createAccounts } from "./ai-accounts";
 import { llmsTxt } from "./llms";
 import { openaiUpstream } from "./openai";
 import { meterStream, SSE_HEADERS, watchForAnswer, wholeAsChunks } from "./sse";
@@ -53,6 +54,7 @@ export interface PortalOptions {
   // Lets a signed-in person run their own calls on their own provider account (OpenAI, Claude, OpenRouter): see providers.ts.
   // `preludes` are the Flisk rules in front of each public model, the same as for the overflow upstream.
   ownProviders?: { publicModel: string; preludes: Record<string, ChatMessage[]> };
+  accountsKey?: string;               // seals the AI accounts (ai-accounts.ts, docs/adr/0011). Missing: no accounts, and a pasted key is kept as before
   beta?: boolean;                     // the console says the service is in beta
   maxOutputTokens?: number;           // shown in the console; the upstream enforces it
   allowedModels?: string[];           // empty or missing: any model
@@ -96,14 +98,14 @@ export interface PortalOptions {
 export interface User { id: string; login: string; name: string; avatar: string; created: string }
 interface Day { requests: number; input: number; output: number }
 export interface Key { daily?: Record<string, Day>; id: string; userId: string; name: string; hash: string; prefix: string; last4: string; created: string; lastUsed: string | null; requests: number; input: number; output: number; revoked: boolean }
-export interface Db { users: Record<string, User>; keys: Key[]; total?: Record<string, number>; neurons?: Record<string, number>; choices?: Record<string, number>; fallback?: Record<string, { neurons: number; requests: Record<string, number> }>; stt?: Record<string, Record<string, number>>; person?: Record<string, Record<string, number>> }
+export interface Db { users: Record<string, User>; keys: Key[]; total?: Record<string, number>; neurons?: Record<string, number>; choices?: Record<string, number>; fallback?: Record<string, { neurons: number; requests: Record<string, number> }>; stt?: Record<string, Record<string, number>>; person?: Record<string, Record<string, number>>; accounts?: AccountRow[] }
 // `fallback` is the fallback chat model's own counters per UTC day (src/fallback.ts): its neurons, and each key's requests.
 // What one successful model call adds. `neurons` is the Workers AI cost of the call (0 when there is no neuron budget).
 export interface Use { input: number; output: number; neurons: number; own?: boolean; choice?: boolean } // own: ran on the person's own provider account, so it does not count against the shared daily totals. choice: a /v1/choices call, counted only in the choices budget
 export interface ProviderRow { userId: string; provider: string; model: string; sealed: string; last4: string; updated: string }
 // Every write changes one thing and never replaces the whole state, so two requests that overlap cannot undo each other:
 // a revoke is `UPDATE keys SET revoked = 1`, and usage is added to (`n = n + ?`), never read, changed and written back.
-export interface Store extends SttStore {
+export interface Store extends SttStore, AccountStore {
   load(keyHash?: string): Promise<Db>;                       // with a hash: the day totals and that one key, no users, so an API call reads a few rows
   secret(): Promise<string>;
   putUser(user: User): Promise<void>;                         // insert, or update login/name/avatar and keep `created`
@@ -291,6 +293,16 @@ export function createPortal(opts: PortalOptions) {
     return new Response(text, { headers: { "content-type": "application/json" } });
   }
 
+  const accounts = opts.accountsKey && opts.ownProviders ? createAccounts({ publicUrl: opts.publicUrl, store: opts.store, key: opts.accountsKey, fetch: doFetch, perMinute: ratePerMinute * 4 }) : undefined;
+  /** The person's AI accounts. A key saved before there was a list (sealed in provider_keys) is moved into it first. */
+  async function accountsOf(userId: string) {
+    const row = await opts.store.getProvider(userId), old = row?.sealed ? open(secret, row.sealed) : null;
+    if (row && old && accounts) {
+      if (!(await accounts.has(userId, row.provider))) await accounts.paste(userId, row.provider, old);
+      await opts.store.putProvider({ ...row, sealed: "" });
+    }
+    return accounts?.list(userId);
+  }
   // A cross-site page cannot set a same-origin Origin header; SameSite=Lax cookies cover the rest.
   const sameOrigin = (req: Request) => !req.headers.get("origin") || req.headers.get("origin") === opts.publicUrl;
 
@@ -446,6 +458,19 @@ export function createPortal(opts: PortalOptions) {
       if (!session) return json(400, { error: "dev login: gh answered with an unusable user" });
       return redirect("/?section=keys", { "set-cookie": session });
     }
+    // ---- connecting an AI account (ai-accounts.ts, docs/adr/0011): the person signs in here if needed, then at the provider
+    const connecting = accounts && req.method === "GET" ? /^\/connect\/([a-z-]+)(?:\/([0-9a-f]{32}))?$/.exec(path) : null;
+    if (connecting && accounts) {
+      const person = await auth.read(req, sessionEnv());
+      const page = (title: string, text: string, status: number) => infoPage(opts.name ?? "Portal", title, text, ["Your AI accounts", "/?section=model"], status);
+      if (connecting[2]) return accounts.back(req, connecting[2], person ? String(person.id) : undefined, page);
+      // `as`: the account of the app that sent the person. Another one here would get the connection, and the app would never see it.
+      const as = url.searchParams.get("as");
+      const other = as && person && as.toLowerCase() !== person.login.toLowerCase();
+      if (!person || other) return opts.login ? auth.start(req, sessionEnv(), { next: path }) : redirect("/auth/start");
+      const res = await accounts.connect(connecting[1], String(person.id), page);
+      if (res) return res;
+    }
     if (path === "/auth/signout" || path === "/auth/logout") return redirect("/", { "set-cookie": auth.signOut(sessionEnv()) });
 
     // ---- console API (session cookie)
@@ -484,12 +509,13 @@ export function createPortal(opts: PortalOptions) {
       }
       if (path === "/api/provider" && opts.ownProviders) {
         const row = await opts.store.getProvider(user.id);
+        const forgetChoice = async () => { await opts.store.deleteProvider(user.id); if (row) await accounts?.unpaste(user.id, row.provider); };
         if (req.method === "GET") return json(200, { providers: Object.fromEntries(Object.entries(PROVIDERS).map(([id, p]) => [id, { label: p.label, defaultModel: p.defaultModel, keyHint: p.keyHint }])), current: row ? { provider: row.provider, model: row.model, last4: row.last4 } : null });
-        if (req.method === "DELETE") { await opts.store.deleteProvider(user.id); return json(200, { ok: true }); }
+        if (req.method === "DELETE") { await forgetChoice(); return json(200, { ok: true }); }
         if (req.method === "PUT") {
           const body = await readJson(req);
           const provider = String(body.provider ?? "");
-          if (provider === "wolf") { await opts.store.deleteProvider(user.id); return json(200, { ok: true, current: null }); }
+          if (provider === "wolf") { await forgetChoice(); return json(200, { ok: true, current: null }); }
           const def = Object.hasOwn(PROVIDERS, provider) ? PROVIDERS[provider] : undefined;
           if (!def) return json(400, { error: "unknown provider" });
           const model = String(body.model || def.defaultModel).trim();
@@ -498,12 +524,21 @@ export function createPortal(opts: PortalOptions) {
           let sealed: string, last4: string;
           if (keyText) {
             if (keyText.length < 12 || keyText.length > 300 || /\s/.test(keyText)) return json(400, { error: "that does not look like an API key" });
-            sealed = seal(secret, keyText); last4 = keyText.slice(-4);
+            // With accounts, the key is in the one list (ai_accounts), and this row says only what the person chose.
+            if (accounts) await accounts.paste(user.id, provider, keyText);
+            sealed = accounts ? "" : seal(secret, keyText); last4 = keyText.slice(-4);
           } else if (row && row.provider === provider) { sealed = row.sealed; last4 = row.last4; } // same provider, new model: keep the saved key
+          else if (await accounts?.tokenOf(user.id, provider).catch(() => null)) { sealed = ""; last4 = ""; } // already in the list of accounts
           else return json(400, { error: `paste your ${def.label} API key` });
           await opts.store.putProvider({ userId: user.id, provider, model, sealed, last4, updated: new Date().toISOString() });
           return json(200, { ok: true, current: { provider, model, last4 } }); // the key itself is never sent back
         }
+      }
+      if (path === "/api/ai-accounts" && req.method === "GET" && accounts) return json(200, { data: await accountsOf(user.id) });
+      const cut = /^\/api\/ai-accounts\/([a-z-]+)$/.exec(path);
+      if (cut && req.method === "DELETE" && accounts) {
+        const gone = await accounts.remove(user.id, cut[1]);
+        return gone ? json(200, gone) : json(404, { error: "unknown provider" });
       }
       if (path === "/api/usage") {
         const keys = mine.map((k) => ({ name: k.name, revoked: k.revoked, requests: k.requests, input: k.input, output: k.output, lastUsed: k.lastUsed }));
@@ -519,6 +554,28 @@ export function createPortal(opts: PortalOptions) {
         return json(200, { totals: { requests: sum("requests"), input: sum("input"), output: sum("output") }, keys, daily, today: { date, used: db.total?.[date] ?? 0, limit: opts.dailyLimit ?? null, ...(opts.dailyNeurons ? { neurons: db.neurons?.[date] ?? 0, neuronBudget: opts.dailyNeurons.budget } : {}) } });
       }
       return json(404, { error: "not found" });
+    }
+
+    // ---- the person's own AI accounts, with their Flisk key
+    const viaProvider = /^\/providers\/([a-z-]+)\/v1\/(.+)$/.exec(path);
+    const cut = /^\/v1\/ai-accounts(?:\/([a-z-]+))?$/.exec(path);
+    if (accounts && (viaProvider || cut)) {
+      const bearer = /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "")?.[1];
+      const hash = bearer ? sha(bearer) : "";
+      const key = bearer ? (await opts.store.load(hash)).keys.find((k) => !k.revoked && k.hash === hash) : undefined;
+      if (!key) return json(401, { error: { code: "unauthorized", message: "invalid or missing API key", type: "invalid_request_error" } });
+      // One key of Flisk Chat answers everybody, so it must never run on the account of the person who made it.
+      if (req.headers.has(FOR_HEADER)) return json(403, { error: { message: "a key that answers other people cannot use an AI account" } });
+      if (viaProvider) return accounts.call(req, viaProvider[1], viaProvider[2], { keyId: key.id, userId: key.userId }, async ({ provider, model, usage }) => {
+        await opts.store.recordUse(key.id, new Date().toISOString().slice(0, 10), { input: usage.prompt_tokens ?? 0, output: usage.completion_tokens ?? 0, neurons: 0, own: true });
+        told(after, { userId: key.userId, input: usage.prompt_tokens, output: usage.completion_tokens, model, provider, own: true });
+      });
+      if (!cut?.[1] && req.method === "GET") return json(200, { object: "list", data: await accountsOf(key.userId) });
+      if (cut?.[1] && req.method === "DELETE") {
+        const gone = await accounts.remove(key.userId, cut[1]);
+        return gone ? json(200, gone) : json(404, { error: { message: "there is no such provider" } });
+      }
+      return json(405, { error: { message: "method not allowed" } });
     }
 
     // ---- /v1/*: API-key auth, metered, forwarded to the upstream
@@ -621,7 +678,7 @@ export function createPortal(opts: PortalOptions) {
       // A person who saved their own provider runs on that account: it is theirs to pay for, so the shared daily limit and the
       // Workers AI budget do not apply, and the call is not counted in them.
       const saved = opts.ownProviders && !service && req.method === "POST" ? await opts.store.getProvider(key.userId) : null;
-      const ownKey = saved ? open(secret, saved.sealed) : null;
+      const ownKey = saved ? (saved.sealed ? open(secret, saved.sealed) : await accounts?.tokenOf(key.userId, saved.provider).catch(() => null)) : null;
       if (saved && ownKey && opts.ownProviders) {
         const parsed = await readJson(req);
         if (co) parsed.stream = true;

@@ -2,6 +2,7 @@ import { afterEach, expect, mock, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ACCOUNT_PATHS } from "../src/ai-accounts";
 import { anthropicError, openAIToAnthropic } from "../src/anthropic";
 import { browserModelsResponse } from "../src/browser-models";
 import { catalogResponse } from "../src/catalog";
@@ -58,7 +59,7 @@ test("it names every /v1 address of the portal and the Worker, and no other", ()
   const code = read("../src/portal.ts") + read("../src/worker.ts");
   const routes = Array.from(code.matchAll(/(?:path|pathname) === "(\/v1\/[^"]+)"/g), (m) => m[1]);
   // Only chat.flisk.si calls /v1/ai-logins, for people named in a setting.
-  const all = new Set([...routes, ...STT_PATHS, GUEST_PATH, GUEST_SPEECH_PATH].filter((p) => p !== "/v1/ai-logins"));
+  const all = new Set([...routes, ...STT_PATHS, ...ACCOUNT_PATHS, GUEST_PATH, GUEST_SPEECH_PATH].filter((p) => p !== "/v1/ai-logins"));
   expect([...all].sort()).toEqual(Object.keys(doc.paths).sort());
 });
 

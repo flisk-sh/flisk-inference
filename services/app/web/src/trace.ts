@@ -20,8 +20,12 @@ export const PERSON_LIMIT_HEADER = "x-flisk-limit";
 // What a finished model call says about itself, from its status and time alone. A normal call returns [].
 export function callEvents(path: string, method: string, status: number, ms: number, personLimit = false, backupBusy = false): TraceEvent[] {
   const guest = path === "/v1/guest/messages";
-  if (method !== "POST" || !(guest || path === "/v1/chat/completions")) return [];
+  // A call on the person's own AI account (ai-accounts.ts): the address names the provider. 429 is that provider's limit, which can also be
+  // one for the address that all of us share there.
+  const provider = /^\/providers\/([a-z-]+)\/v1\/chat\/completions$/.exec(path)?.[1];
+  if (method !== "POST" || !(guest || provider || path === "/v1/chat/completions")) return [];
   const route = path;
+  if (provider && status === 429) return [{ route, kind: "capped", why: `${provider} or our own limit for a minute refused a call`, status, ms }];
   if (status === 429 && (guest || personLimit)) return []; // a visitor or a person at their own daily share: the limit works as it should
   if (status === 429) return [{ route, kind: "capped", why: "a model call was refused: a daily limit or the neuron budget", status, ms }];
   if (backupBusy) return [{ route, kind: "capped", why: "today's free part is used up, and every free backup model was busy", status, ms }];

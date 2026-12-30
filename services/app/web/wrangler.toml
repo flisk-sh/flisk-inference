@@ -111,6 +111,9 @@ VISION_BASE_MODELS = "@cf/meta/llama-3.2-11b-vision-instruct,@cf/google/gemma-4-
 VISION_DAILY_LIMIT = "10"
 VISION_DAILY_REQUESTS = "50"
 
+# A person's own AI accounts (src/ai-accounts.ts, docs/adr/0011). Secret AI_ACCOUNTS_KEY seals them: flisk-sh/secrets makes it once and never
+# replaces it, because the saved logins open only with it. Without it nobody can connect one, and nothing else changes.
+
 # Problems go to traces.flisk.si (flisk-sh/traces). Secret TRACE_KEY is this app's key there.
 [[services]]
 binding = "TRACES"

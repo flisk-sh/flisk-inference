@@ -19,7 +19,7 @@ const KEYS_OF = "SELECT id FROM keys WHERE user_id = ?";
 
 async function read(db: D1, { githubId }: Person) {
   const id = String(githubId);
-  const [users, keys, days, fallback, vision, speech, free, provider] = await Promise.all([
+  const [users, keys, days, fallback, vision, speech, free, provider, accounts] = await Promise.all([
     all(db, "SELECT login, name, avatar, created FROM users WHERE id = ?", id),
     all(db, "SELECT name, created, last_used, requests, input, output, revoked FROM keys WHERE user_id = ? ORDER BY created", id),
     all(db, "SELECT k.name AS key_name, d.day, d.requests, d.input, d.output FROM key_days d JOIN keys k ON k.id = d.key_id WHERE k.user_id = ? ORDER BY d.day", id),
@@ -28,8 +28,9 @@ async function read(db: D1, { githubId }: Person) {
     all(db, "SELECT day, requests FROM stt_days WHERE user_id = ? ORDER BY day", id),
     all(db, "SELECT day, requests FROM person_days WHERE user_id = ? ORDER BY day", id),
     all(db, "SELECT provider, model, updated FROM provider_keys WHERE user_id = ?", id),
+    all(db, "SELECT provider, updated FROM ai_accounts WHERE user_id = ? AND waiting = 0 ORDER BY provider", id),
   ]);
-  if (!users.length && !keys.length && !provider.length && !free.length) return {};
+  if (!users.length && !keys.length && !provider.length && !free.length && !accounts.length) return {};
   return {
     account: users[0] ?? null,
     flisk_keys: keys.map((k) => ({ ...k, revoked: k.revoked === 1 })),
@@ -39,7 +40,8 @@ async function read(db: D1, { githubId }: Person) {
     speech_calls_by_day: speech,
     free_chat_requests_by_day: free,
     own_ai_provider: provider[0] ?? null,
-    not_in_this_file: ["Your Flisk keys and the key of your own AI provider.", "Picture counts, which hold a GitHub name and a number for 7 days."],
+    ai_accounts: accounts,
+    not_in_this_file: ["Your Flisk keys, and the logins and keys of your own AI accounts.", "Picture counts, which hold a GitHub name and a number for 7 days."],
   };
 }
 
@@ -66,6 +68,7 @@ async function remove(db: D1, { githubId }: Person, now: number) {
     ...["key_days", "fallback_days", "vision_days"].map((t) => db.prepare(`DELETE FROM ${t} WHERE key_id IN (${KEYS_OF})`).bind(id)),
     db.prepare("DELETE FROM keys WHERE user_id = ?").bind(id),
     db.prepare("DELETE FROM provider_keys WHERE user_id = ?").bind(id),
+    db.prepare("DELETE FROM ai_accounts WHERE user_id = ?").bind(id),
     db.prepare("DELETE FROM stt_days WHERE user_id = ?").bind(id),
     db.prepare("DELETE FROM person_days WHERE user_id = ?").bind(id),
     db.prepare("DELETE FROM users WHERE id = ?").bind(id),
@@ -75,7 +78,7 @@ async function remove(db: D1, { githubId }: Person, now: number) {
   return {
     status: "completed" as const,
     stays: known ? [
-      { what: "The key of your own AI provider, if you saved one", why: "Inference deleted its copy. Only you can end the key itself, where you made it.", until: null },
+      { what: "The logins and keys of your own AI accounts, if you connected any", why: "Inference deleted its copy. Only you can end the login or key itself, at the provider.", until: null },
       { what: "Counts of pictures made under your GitHub name", why: "They hold a name and a number, and end by themselves.", until: day(DRAW_DAYS) },
       backups,
     ] : onlyCounted ? [backups] : [],

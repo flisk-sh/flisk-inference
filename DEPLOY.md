@@ -9,6 +9,7 @@ cd services/app/web
 bunx wrangler@4 d1 create flisk-inference            # once; put the id in wrangler.toml
 bunx wrangler@4 d1 migrations apply flisk-inference --remote
 bunx wrangler@4 secret put SESSION_SECRET            # any long random string (openssl rand -hex 32)
+bunx wrangler@4 secret put AI_ACCOUNTS_KEY           # optional, the same kind of string: people can connect their own AI accounts. Never change it: it opens the saved logins
 bunx wrangler@4 deploy
 ```
 
