@@ -455,13 +455,16 @@ function loginView(){
  const lb=$("#lb",b);if(cfg.oauth)lb.append(h("a",{class:"btn primary",href:"/auth/start"},"Sign in with GitHub"));if(cfg.dev)lb.append(h("a",{class:"btn",href:"/auth/dev"},"Local gh login (dev)"));
  if(!cfg.oauth&&!cfg.dev)lb.append(h("p",{style:"color:var(--faint)"},"Sign-in is not configured on this server."));
  b.append(h("p",{style:"text-align:center;margin-top:16px"},h("a",{href:HOME,style:"color:var(--mut)"},"← Back to the site")));return b}
-async function overview(){
- const u=await api("/api/usage");const t=u.totals,days=u.daily;
+function dayChart(days){
  let metric="requests";const chart=h("div");
  const draw=()=>{chart.textContent="";const vals=days.map(d=>metric==="requests"?d.requests:d.input+d.output),max=Math.max(1,...vals);
   chart.append(h("div",{class:"chart-head"},h("b",{},"Last 30 days"),h("div",{class:"seg"},...[["requests","Requests"],["tokens","Tokens"]].map(([k,l])=>h("button",{class:metric===k?"on":"",onclick:()=>{metric=k;draw()}},l)))),
    h("div",{class:"chart",role:"img","aria-label":ZH?"最近 30 天每日"+T(metric):"Daily "+metric+" for the last 30 days"},...days.map((d,i)=>h("div",{class:"col"+(vals[i]?"":" zero"),title:d.date+": "+fmt(vals[i])+" "+T(metric)},h("i",{style:`height:${vals[i]?Math.max(4,vals[i]/max*100):3}%`})))),
    h("div",{class:"axis"},h("span",{},days[0].date.slice(5)),h("span",{},(ZH?"峰值 ":"peak ")+fmt(max)),h("span",{},days[29].date.slice(5))))};draw();
+ return chart}
+async function overview(){
+ const u=await api("/api/usage");const t=u.totals,days=u.daily;
+ const chart=dayChart(days);
  const first=t.requests===0;
  return h("div",{},h("div",{class:"stats"},
    h("div",{class:"card stat"},h("small",{},"Requests"),h("b",{},fmt(t.requests)),h("span",{},"all time")),
@@ -493,10 +496,12 @@ async function keysView(){
 async function usageView(){
  const u=await api("/api/usage");
  const sum=k=>u.daily.reduce((a,d)=>a+d[k],0),stat=(name,value,about)=>h("div",{class:"card stat"},h("small",{},name),h("b",{},value),h("span",{},about));
- return h("div",{},h("h3",{style:"margin:0 0 10px;font-size:17px"},"Last 30 days"),
+ return h("div",{},
   h("div",{class:"stats"},stat("Requests",fmt(sum("requests")),""),stat("Tokens",fmt(sum("input")+sum("output")),fmt(sum("input"))+T(" in · ")+fmt(sum("output"))+T(" out")),stat("Cost",T("Free"),"on the free tier")),
+  h("div",{class:"card",style:"margin-bottom:18px"},dayChart(u.daily)),
   h("h3",{style:"margin:0 0 10px;font-size:17px"},"By key, all time"),h("div",{class:"card",style:"padding:6px 10px;overflow:auto;margin-bottom:18px"},u.keys.length?h("table",{},h("thead",{},h("tr",{},h("th",{},"Key"),h("th",{class:"num"},"Requests"),h("th",{class:"num"},"Input tokens"),h("th",{class:"num"},"Output tokens"),h("th",{},"Last used"))),h("tbody",{},...u.keys.map(k=>h("tr",{},h("td",{},k.name+(k.revoked?T(" (revoked)"):"")),h("td",{class:"num"},fmt(k.requests)),h("td",{class:"num"},fmt(k.input)),h("td",{class:"num"},fmt(k.output)),h("td",{},ago(k.lastUsed)))))):h("div",{class:"empty"},h("b",{},"No usage yet"),"Create an API key and make a request.")),
   h("div",{class:"card",style:"padding:6px 10px;overflow:auto"},h("table",{},h("thead",{},h("tr",{},h("th",{},"Day"),h("th",{class:"num"},"Requests"),h("th",{class:"num"},"Tokens"))),h("tbody",{},...u.daily.slice().reverse().filter(d=>d.requests).map(d=>h("tr",{},h("td",{},d.date),h("td",{class:"num"},fmt(d.requests)),h("td",{class:"num"},fmt(d.input+d.output))))))),
+  h("div",{style:"margin-top:18px"},limitsCard(u.today)),
   h("p",{style:"margin-top:18px"},h("a",{href:"https://platform.flisk.si/usage"},"Your usage across all of Flisk")))}
 function docsView(){const row=(a,b)=>h("tr",{},h("td",{class:"mono",style:"white-space:nowrap"},a),h("td",{style:"color:var(--mut)"},b));
  return h("div",{},
