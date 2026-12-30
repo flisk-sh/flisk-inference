@@ -183,7 +183,7 @@ const ZH_T={
  "Make your first request":"发出你的第一个请求","Create an API key":"创建 API 密钥",
  "Key name, for example ci":"密钥名称，例如 ci","Name for the new key":"新密钥的名称","Create key":"创建密钥","Copy this key now: it is shown once.":"请立即复制此密钥：它只显示一次。","Try it in a terminal:":"在终端中试一试：",
  "Could not create the key: ":"无法创建密钥：","Revoke":"撤销","Name":"名称","Key":"密钥","Created":"创建时间","Last used":"最近使用","No keys yet":"还没有密钥","Create one to start calling the model.":"创建一个密钥即可开始调用模型。","Code for your SDK":"适用于你的 SDK 的代码",
- "Input":"输入","Output":"输出"," (revoked)":"（已撤销）","No usage yet":"暂无用量","Create an API key and make a request.":"创建 API 密钥并发出一个请求。","Day":"日期",
+ "Input":"输入","Output":"输出","Input tokens":"输入令牌","Output tokens":"输出令牌","By key, all time":"按密钥（累计）","Your usage across all of Flisk":"你在整个 Flisk 的用量"," (revoked)":"（已撤销）","No usage yet":"暂无用量","Create an API key and make a request.":"创建 API 密钥并发出一个请求。","Day":"日期",
  "never":"从未","just now":"刚刚",
  "Base URL":"基础 URL","Endpoints":"端点","Auth":"认证","Errors":"错误码",
  ": Qwen2.5-Coder 32B on Cloudflare Workers AI, with Flisk's rules and examples in front of every request":"：运行在 Cloudflare Workers AI 上的 Qwen2.5-Coder 32B，每次请求前都附带 Flisk 的规则和示例",
@@ -490,8 +490,12 @@ async function keysView(){
  wrap.append(...(first?[first]:[]),h("div",{class:"row-actions"},h("p",{style:"color:var(--mut);margin:0"},(ZH?"最多 "+fmt((cfg.limits&&cfg.limits.maxKeys)||10)+" 个有效密钥。":"Up to "+fmt((cfg.limits&&cfg.limits.maxKeys)||10)+" active keys.")),newBtn),fresh,tb,h("p",{style:"margin-top:18px"},h("a",{class:"btn sm",href:"?section=integrations"},"Code for your SDK")));return wrap}
 async function usageView(){
  const u=await api("/api/usage");
- return h("div",{},h("div",{class:"card",style:"padding:6px 10px;overflow:auto;margin-bottom:18px"},u.keys.length?h("table",{},h("thead",{},h("tr",{},h("th",{},"Key"),h("th",{class:"num"},"Requests"),h("th",{class:"num"},"Input"),h("th",{class:"num"},"Output"),h("th",{},"Last used"))),h("tbody",{},...u.keys.map(k=>h("tr",{},h("td",{},k.name+(k.revoked?T(" (revoked)"):"")),h("td",{class:"num"},fmt(k.requests)),h("td",{class:"num"},fmt(k.input)),h("td",{class:"num"},fmt(k.output)),h("td",{},ago(k.lastUsed)))))):h("div",{class:"empty"},h("b",{},"No usage yet"),"Create an API key and make a request.")),
-  h("div",{class:"card",style:"padding:6px 10px;overflow:auto"},h("table",{},h("thead",{},h("tr",{},h("th",{},"Day"),h("th",{class:"num"},"Requests"),h("th",{class:"num"},"Tokens"))),h("tbody",{},...u.daily.slice().reverse().filter(d=>d.requests).map(d=>h("tr",{},h("td",{},d.date),h("td",{class:"num"},fmt(d.requests)),h("td",{class:"num"},fmt(d.input+d.output))))))))}
+ const sum=k=>u.daily.reduce((a,d)=>a+d[k],0),stat=(name,value,about)=>h("div",{class:"card stat"},h("small",{},name),h("b",{},value),h("span",{},about));
+ return h("div",{},h("h3",{style:"margin:0 0 10px;font-size:17px"},"Last 30 days"),
+  h("div",{class:"stats"},stat("Requests",fmt(sum("requests")),""),stat("Tokens",fmt(sum("input")+sum("output")),fmt(sum("input"))+T(" in · ")+fmt(sum("output"))+T(" out")),stat("Cost",T("Free"),"on the free tier")),
+  h("h3",{style:"margin:0 0 10px;font-size:17px"},"By key, all time"),h("div",{class:"card",style:"padding:6px 10px;overflow:auto;margin-bottom:18px"},u.keys.length?h("table",{},h("thead",{},h("tr",{},h("th",{},"Key"),h("th",{class:"num"},"Requests"),h("th",{class:"num"},"Input tokens"),h("th",{class:"num"},"Output tokens"),h("th",{},"Last used"))),h("tbody",{},...u.keys.map(k=>h("tr",{},h("td",{},k.name+(k.revoked?T(" (revoked)"):"")),h("td",{class:"num"},fmt(k.requests)),h("td",{class:"num"},fmt(k.input)),h("td",{class:"num"},fmt(k.output)),h("td",{},ago(k.lastUsed)))))):h("div",{class:"empty"},h("b",{},"No usage yet"),"Create an API key and make a request.")),
+  h("div",{class:"card",style:"padding:6px 10px;overflow:auto"},h("table",{},h("thead",{},h("tr",{},h("th",{},"Day"),h("th",{class:"num"},"Requests"),h("th",{class:"num"},"Tokens"))),h("tbody",{},...u.daily.slice().reverse().filter(d=>d.requests).map(d=>h("tr",{},h("td",{},d.date),h("td",{class:"num"},fmt(d.requests)),h("td",{class:"num"},fmt(d.input+d.output))))))),
+  h("p",{style:"margin-top:18px"},h("a",{href:"https://platform.flisk.si/usage"},"Your usage across all of Flisk")))}
 function docsView(){const row=(a,b)=>h("tr",{},h("td",{class:"mono",style:"white-space:nowrap"},a),h("td",{style:"color:var(--mut)"},b));
  return h("div",{},
  h("div",{class:"card",style:"padding:6px 10px;margin-bottom:18px"},h("table",{},h("tbody",{},

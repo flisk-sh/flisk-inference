@@ -21,3 +21,7 @@ test("/auth/github still starts the sign-in and /auth/logout still signs out", a
 test("/keys opens the keys", async () => {
   expect((await get("/keys")).headers.get("location")).toBe("/?section=keys");
 });
+
+test("/usage opens the usage", async () => {
+  expect((await get("/usage")).headers.get("location")).toBe("/?section=usage");
+});
