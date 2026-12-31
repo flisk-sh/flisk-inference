@@ -4,6 +4,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, ran
 import { PROVIDERS } from "./providers";
 import { IN_A_MINUTE } from "./retry-after";
 import { meterStream, SSE_HEADERS, type StreamUsage } from "./sse";
+import { PROVIDER_HEADER } from "./trace";
 
 /** `waiting`: a sign-in that is not finished. It is a row of its own, so that a new try never replaces an account that works. */
 export interface AccountRow { userId: string; provider: string; waiting: boolean; sealed: string; rev: string; updated: string }
@@ -271,7 +272,8 @@ export function createAccounts(o: { publicUrl: string; store: AccountStore; key:
     if (up.status === 401) return said(403, "not_connected", `${label} no longer accepts this account. Connect it again: ${o.publicUrl}/connect/${provider}`);
     const type = up.headers.get("content-type") ?? "application/json", retry = up.headers.get("retry-after") ?? (up.status === 429 ? IN_A_MINUTE["retry-after"] : null);
     const more: Record<string, string> = { "cache-control": "no-store", ...(retry ? { "retry-after": retry } : {}) };
-    if (!chat || !up.ok) return new Response(up.body, { status: up.status, headers: { "content-type": type, ...more } });
+    if (!up.ok) return new Response(up.body, { status: up.status, headers: { "content-type": type, ...more, [PROVIDER_HEADER]: provider } });
+    if (!chat) return new Response(up.body, { status: up.status, headers: { "content-type": type, ...more } });
     const used = (usage: StreamUsage) => ran({ provider, model: String(body?.model), usage });
     if (up.body && type.includes("text/event-stream")) return new Response(meterStream(up.body, used), { headers: SSE_HEADERS });
     const answer = await up.text();

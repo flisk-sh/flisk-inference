@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { type D1, d1Store } from "../src/d1-store";
 import { createPortal } from "../src/portal";
 import { seal } from "../src/providers";
+import { callEvents, PROVIDER_HEADER } from "../src/trace";
 import { FOR_HEADER, type UsedModel } from "../src/usage";
 
 const BASE = "https://portal.test";
@@ -230,5 +231,27 @@ describe("calls on an own account", () => {
     const t = await make(ok, { store: "none" });
     expect((await t.app("/v1/ai-accounts", { method: "DELETE" })).status).toBe(405);
     expect((await t.get("/connect/openrouter")).status).toBe(404);
+  });
+});
+
+// An error trace that says only "a model call failed with 503" does not say whether the provider or our app answered.
+describe("a failed call on a person's account says whose answer it is", () => {
+  for (const status of [503, 500]) {
+    it(`marks the provider's own ${status}, and not an answer of ours`, async () => {
+      const t = await make((c) => (c.url.endsWith("/auth/keys") ? Response.json({ key: "sk-or-person" }) : new Response("busy", { status })));
+      const session = await t.signIn();
+      const { back, tried } = await openrouter(t);
+      await t.get(`${back}?code=abc`, `${session}; ${tried}`);
+      const res = await t.chat("openrouter");
+      const theirs = res.headers.has(PROVIDER_HEADER);
+      expect([res.status, theirs]).toEqual([status, true]);
+      expect(callEvents("/providers/openrouter/v1/chat/completions", "POST", res.status, 50, false, false, theirs)[0].why).toBe(`openrouter answered a model call with ${status}`);
+      expect(callEvents("/providers/openrouter/v1/chat/completions", "POST", 502, 50)[0].why).toBe("our app could not call openrouter: 502");
+    });
+  }
+  it("does not mark an answer that our app made", async () => {
+    const t = await make(() => ok());
+    const res = await t.chat("openrouter");
+    expect([res.status, res.headers.has(PROVIDER_HEADER)]).toEqual([403, false]);
   });
 });
