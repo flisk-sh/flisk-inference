@@ -78,7 +78,7 @@ function takeOver(pack) {
   send({ id: now.id, ev: "listening", where: "device" });
 }
 /** Fetches the pack of a language, or takes it from this browser's store, so that it is ready before the person talks. */
-function load(lang) {
+function fetchPack(lang) {
   if (packOf(lang) && canRun() && !loaded.has(packOf(lang))) engine().postMessage({ type: "load", lang });
 }
 
@@ -112,7 +112,7 @@ async function start(m) {
   const local = await here(me.lang);
   if (!isNow(me)) return;
   if (local || loaded.has(packOf(me.lang))) toDevice(me);
-  else if (m.download === true) load(me.lang);
+  else if (m.download === true) fetchPack(me.lang);
   me.live = true;
   send({ id: me.id, ev: "listening", where: me.device ? "device" : "server" });
   if (me.over) { close(me); finish(me); } // stopped while the microphone was still opening
@@ -205,7 +205,7 @@ addEventListener("message", (e) => {
   app = e.origin;
   const m = e.data || {};
   if (m.cmd === "status") void status(m.lang);
-  else if (m.cmd === "load") load(short(m.lang));
+  else if (m.cmd === "load") fetchPack(short(m.lang));
   else if (m.cmd === "start") void start(m);
   else if (m.cmd === "stop") stop();
   else if (m.cmd === "cancel") cancel();
