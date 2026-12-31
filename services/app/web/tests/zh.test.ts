@@ -84,7 +84,7 @@ describe("Chinese page at /zh/", () => {
 		const main = body.slice(body.indexOf("<main"), body.indexOf("</main>"));
 		const text = [...main.matchAll(/>([^<>]+)</g)].map((m) => m[1]!.trim());
 		const left = text.filter((t) => /[a-z]{3}/i.test(t) && !/[一-鿿]/.test(t));
-		expect(left).toEqual(["inference.flisk.si", "OpenAI", "Claude", "OpenRouter", "OpenCode Zen", "Bedrock"]);
+		expect(left).toEqual(["inference.flisk.si", "OpenAI", "Claude", "OpenRouter", "MartLLM", "OpenCode Zen", "Bedrock"]);
 	});
 
 	it("every word home.js draws has a Chinese entry, and every entry is used", () => {

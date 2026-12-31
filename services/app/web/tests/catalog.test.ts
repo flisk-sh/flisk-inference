@@ -16,6 +16,10 @@ test("the fallback chat model is a free Flisk model listed right after Wolf Chat
   expect(CATALOG[1]).toMatchObject({ id: "flisk-wolf-chat-lite", provider: "flisk", free: true, key: "", model: "flisk-wolf-chat-lite" });
 });
 
+test("MartLLM is offered on the person's own key, with the model typed by them", () => {
+  expect(CATALOG.find((m) => m.id === "martllm")).toMatchObject({ provider: "martllm", key: "martllm", model: "", free: false });
+});
+
 test("catalog is public JSON any Flisk site can read", async () => {
   const res = catalogResponse();
   expect(res.headers.get("access-control-allow-origin")).toBe("*");

@@ -1,4 +1,4 @@
-// Providers a person can pick in the cabinet to run their own calls on their own account. All four speak the OpenAI chat format,
+// Providers a person can pick in the cabinet to run their own calls on their own account. All speak the OpenAI chat format,
 // so one upstream (openai.ts) covers them; only the address, the default model and the name of the answer-length field differ.
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
@@ -6,6 +6,8 @@ export interface Provider { label: string; url: string; defaultModel: string; to
 export const PROVIDERS: Record<string, Provider> = {
   openai: { label: "OpenAI", url: "https://api.openai.com/v1/chat/completions", defaultModel: "gpt-4o-mini", tokenParam: "max_completion_tokens", keyHint: "sk-…" },
   anthropic: { label: "Claude (Anthropic)", url: "https://api.anthropic.com/v1/chat/completions", defaultModel: "claude-sonnet-4-5", tokenParam: "max_tokens", keyHint: "sk-ant-…" },
+  // MartLLM (docs/adr/0012): many makers' models on one prepaid balance, served by independent sellers. https://martllm.com/docs, read on 2026-12-31.
+  martllm: { label: "MartLLM", url: "https://api.martllm.com/v1/chat/completions", defaultModel: "deepseek/deepseek-v4.1-flash-1214", tokenParam: "max_tokens", keyHint: "mart_…" },
   openrouter: { label: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", defaultModel: "openai/gpt-4o-mini", tokenParam: "max_tokens", keyHint: "sk-or-…" },
   // Amazon Bedrock's OpenAI-compatible endpoint (bedrock-mantle, us-east-1). The key is a Bedrock API key, not an AWS access key.
   // OpenCode Zen (OpenCode Console): chat/completions models only, from https://opencode.ai/docs/zen/ (checked 2026-12-03).
