@@ -482,7 +482,7 @@ export function createPortal(opts: PortalOptions) {
       const as = url.searchParams.get("as");
       const other = as && person && as.toLowerCase() !== person.login.toLowerCase();
       if (!person || other) return opts.login ? auth.start(req, sessionEnv(), { next: path }) : redirect("/auth/start");
-      const res = await accounts.connect(connecting[1], String(person.id), page);
+      const res = await accounts.connect(connecting[1], String(person.id), page, person.login);
       if (res) return res;
     }
     if (path === "/auth/signout" || path === "/auth/logout") return redirect("/", { "set-cookie": auth.signOut(sessionEnv()) });

@@ -203,7 +203,7 @@ export function createAccounts(o: { publicUrl: string; store: AccountStore; key:
 
   type Page = (title: string, text: string, status: number) => Response;
   /** /connect/<provider>, for a signed-in person: sends them to the provider. null: not one of ours. */
-  async function connect(provider: string, userId: string, page: Page): Promise<Response | null> {
+  async function connect(provider: string, userId: string, page: Page, login = ""): Promise<Response | null> {
     const p = known(provider);
     if (!p) return null;
     if (!p.signIn) return goTo(`${o.publicUrl}/model`);
@@ -214,7 +214,7 @@ export function createAccounts(o: { publicUrl: string; store: AccountStore; key:
       return goTo(`https://openrouter.ai/auth?${q}`, cookie(`${packed}.${sign(packed)}`, TRY_MS / 1000));
     }
     if (provider === "martllm") {
-      const res = await martllm("start", { client_name: "Flisk Inference", client_platform: "web" }).catch(() => null);
+      const res = await martllm("start", { client_name: login ? `Flisk Inference for @${login}` : "Flisk Inference", client_platform: "web" }).catch(() => null);
       const d = res?.ok ? res.body : {};
       const to = URL.parse(String(d.verification_url ?? ""));
       // The person is only ever sent to martllm.com.

@@ -263,6 +263,8 @@ describe("MartLLM", () => {
     let status: Record<string, unknown> = { status: "pending" };
     const t = await make((c) => c.url.endsWith("/link/start") ? Response.json(started) : c.url.endsWith("/link/poll") ? Response.json(status) : ok());
     expect((await t.get("/connect/martllm")).headers.get("location")).toBe(started.verification_url);
+    // The approval page can say whose Flisk account gets the key.
+    expect(JSON.parse(t.calls[0].body).client_name).toBe("Flisk Inference for @octocat");
     await later(4000, async () => expect(await t.state("martllm")).toBe("waiting"));
     status = { status: "approved", api_key: "mart_person" };
     await later(8000, async () => expect(await t.state("martllm")).toBe("connected"));
