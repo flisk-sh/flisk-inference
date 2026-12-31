@@ -255,3 +255,30 @@ describe("a failed call on a person's account says whose answer it is", () => {
     expect([res.status, res.headers.has(PROVIDER_HEADER)]).toEqual([403, false]);
   });
 });
+
+describe("MartLLM", () => {
+  const started = { device_code: "secret-device", link_code: "AB-CD", verification_url: "https://martllm.com/cli/link?code=AB-CD", expires_in: 900, interval: 3 };
+  const later = async (ms: number, f: () => Promise<unknown>) => { const real = Date.now; Date.now = () => real() + ms; try { return await f(); } finally { Date.now = real; } };
+  it("connects with one approval, keeps the key and sends calls with it", async () => {
+    let status: Record<string, unknown> = { status: "pending" };
+    const t = await make((c) => c.url.endsWith("/link/start") ? Response.json(started) : c.url.endsWith("/link/poll") ? Response.json(status) : ok());
+    expect((await t.get("/connect/martllm")).headers.get("location")).toBe(started.verification_url);
+    // The approval page can say whose Flisk account gets the key.
+    expect(JSON.parse(t.calls[0].body).client_name).toBe("Flisk Inference for @octocat");
+    await later(4000, async () => expect(await t.state("martllm")).toBe("waiting"));
+    status = { status: "approved", api_key: "mart_person" };
+    await later(8000, async () => expect(await t.state("martllm")).toBe("connected"));
+    expect(JSON.parse(t.calls.at(-1)!.body)).toEqual({ device_code: "secret-device" });
+    expect(JSON.stringify(await t.list())).not.toContain("mart_person");
+    expect(JSON.stringify(t.sql.query("SELECT * FROM ai_accounts").all())).not.toContain("mart_person");
+    await t.chat("martllm");
+    expect([t.calls.at(-1)!.url, t.calls.at(-1)!.headers.get("authorization")]).toEqual(["https://api.martllm.com/v1/chat/completions", "Bearer mart_person"]);
+  });
+  it("forgets a try that was denied, and only ever sends the person to martllm.com", async () => {
+    const t = await make((c) => c.url.endsWith("/link/start") ? Response.json(started) : Response.json({ status: "denied" }));
+    await t.get("/connect/martllm");
+    await later(4000, async () => expect(await t.state("martllm")).toBe("none"));
+    const bad = await make(() => Response.json({ ...started, verification_url: "https://evil.test/x" }));
+    expect((await bad.get("/connect/martllm")).status).toBe(502);
+  });
+});

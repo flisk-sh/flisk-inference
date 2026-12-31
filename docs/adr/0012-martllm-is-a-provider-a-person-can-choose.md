@@ -29,7 +29,7 @@ MartLLM has one OpenAI-compatible address (`https://api.martllm.com/v1`) for mod
 1. One entry in `PROVIDERS` (`src/providers.ts`), so `flisk-wolf` can run on it, with `deepseek/deepseek-v4.1-flash-1214` unless the person names another model.
 2. One entry in `ACCOUNT_PROVIDERS` (`src/ai-accounts.ts`), so apps can call `/providers/martllm/v1` as in [0011](0011-one-list-of-ai-accounts.md). Its note says who may read a request.
 3. One row in the public model list (`src/catalog.ts`), so that the console's picker offers it and takes the key. Chat leaves out rows with a key it does not know, so it does not show MartLLM yet.
-4. The key is pasted and kept sealed like every other one. MartLLM has no sign-in for other apps that we found.
+4. The key is pasted and kept sealed like every other one. Replaced by [0018](0018-martllm-connects-with-one-approval.md): MartLLM does have a sign-in for other apps.
 
 ## Considered options
 
