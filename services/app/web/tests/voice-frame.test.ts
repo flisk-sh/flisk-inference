@@ -1,7 +1,7 @@
 // The voice frame (src/voice-frame.ts): what it may load, who may put it in, and the backup on /v1/guest/transcribe.
 // Hearing itself is tried in a real browser with a recorded voice: scripts/voice-check.mjs.
 import { describe, expect, it, mock } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { d1GuestCounter } from "../src/guest";
 import { createGuestSpeech } from "../src/guest-speech";
@@ -33,6 +33,15 @@ describe("voice frame", () => {
   });
   it("has every script that the pages name", () => {
     for (const src of [voiceFrameHtml(), voiceTryHtml(), js("frame.js")].join("\n").match(/\/voice\/static\/[a-z]+\.js/g)!) expect(existsSync(join(pub, src))).toBe(true);
+  });
+  // The scripts are classic ones, so a reader and SonarCloud take a name from whichever file has it: a call of a plain function then
+  // looks like a promise that nobody waits for.
+  it("gives no plain function the name of an async one in another script", () => {
+    const made = readdirSync(join(pub, "voice/static"))
+      .filter((f) => f.endsWith(".js"))
+      .flatMap((file) => [...js(file).matchAll(/^(async )?function (\w+)/gm)].map((m) => ({ file, waits: !!m[1], name: m[2] })));
+    const both = made.filter((a) => a.waits && made.some((b) => !b.waits && b.file !== a.file && b.name === a.name));
+    expect(both.map((a) => a.name)).toEqual([]);
   });
   it("knows a pinned file for every language", () => {
     expect(files.commit).toMatch(/^[0-9a-f]{40}$/);
