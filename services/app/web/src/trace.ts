@@ -16,9 +16,11 @@ export async function sendTrace(env: TraceEnv, event: TraceEvent, fetchImpl: typ
 
 // On the 429 of a person who used up their own part of a day, so that it is not traced as a problem of the service.
 export const PERSON_LIMIT_HEADER = "x-flisk-limit";
+// On an answer of a person's own provider that failed, so that a trace says it was their answer and not our app.
+export const PROVIDER_HEADER = "x-flisk-provider-answer";
 
 // What a finished model call says about itself, from its status and time alone. A normal call returns [].
-export function callEvents(path: string, method: string, status: number, ms: number, personLimit = false, backupBusy = false): TraceEvent[] {
+export function callEvents(path: string, method: string, status: number, ms: number, personLimit = false, backupBusy = false, theirs = false): TraceEvent[] {
   const guest = path === "/v1/guest/messages";
   // A call on the person's own AI account (ai-accounts.ts): the address names the provider. 429 is that provider's limit, which can also be
   // one for the address that all of us share there.
@@ -29,6 +31,7 @@ export function callEvents(path: string, method: string, status: number, ms: num
   if (status === 429 && (guest || personLimit)) return []; // a visitor or a person at their own daily share: the limit works as it should
   if (status === 429) return [{ route, kind: "capped", why: "a model call was refused: a daily limit or the neuron budget", status, ms }];
   if (backupBusy) return [{ route, kind: "capped", why: "today's free part is used up, and every free backup model was busy", status, ms }];
+  if (status >= 500 && provider) return [{ route, kind: "error", why: theirs ? `${provider} answered a model call with ${status}` : `our app could not call ${provider}: ${status}`, status, ms }];
   if (status >= 500) return [{ route, kind: "error", why: `a model call failed with ${status}`, status, ms }];
   if (ms > SLOW_MS) return [{ route, kind: "slow", why: `a model call took ${Math.round(ms / 1000)} s`, status, ms }];
   return [];
