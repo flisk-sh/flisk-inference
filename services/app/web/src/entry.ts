@@ -2,6 +2,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import worker from "./worker";
 import { appHomework, type AppHomeworkEnv } from "./app-homework";
+import { appRelay } from "./app-relay";
 import { appDraw, appJudge, type AppAiEnv } from "./app-ai";
 import { appSee, type AppSeeEnv } from "./app-see";
 import { appSpeech, type AppSpeechEnv } from "./app-speech";
@@ -40,5 +41,12 @@ export class Judge extends WorkerEntrypoint<AppAiEnv> {
 export class Homework extends WorkerEntrypoint<AppHomeworkEnv> {
   fetch(req: Request): Promise<Response> {
     return appHomework(req, this.env);
+  }
+}
+
+/** Chat calls of Flisk's own apps to a provider they hold a key for (`entrypoint = "Relay"`). */
+export class Relay extends WorkerEntrypoint {
+  fetch(req: Request): Promise<Response> {
+    return appRelay(req);
   }
 }
