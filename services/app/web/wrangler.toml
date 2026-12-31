@@ -63,7 +63,7 @@ WEB_SPEECH_TOTAL_SECONDS = "900"
 # The ceiling over every Workers AI call of this service, whatever its own limit below or above says (src/ai-share.ts): its part of the
 # account's 10,000 free neurons a day, so it cannot use up what Search, Chat and Translate need. Past it, chat, the agent and the guest AI
 # answer from the free OpenRouter models; speech and image draws say that today's part is used up, and vision answers 503. All parts: ADR-0012 in flisk-sh/.github.
-AI_SHARE_NEURONS = "4400"
+AI_SHARE_NEURONS = "4500"
 # Speech to text for Flisk's own apps (entrypoint "Speech", docs/adr/0013): calls a UTC day. 400 of the share above came over from chat for it, and 1800 from Gardener, which asks through the keyless call now.
 APP_SPEECH_DAILY_LIMIT = "600"
 # Reading a picture for them (entrypoint "See", docs/adr/0014): calls a UTC day. 200 more neurons of the share came over from chat.
@@ -71,6 +71,8 @@ APP_SEE_DAILY_LIMIT = "200"
 # Drawing a photo and judging a short text for them (docs/adr/0015): calls a UTC day. 100 more neurons came over from chat.
 APP_DRAW_DAILY_LIMIT = "100"
 APP_JUDGE_DAILY_LIMIT = "2000"
+# Photos of homework for them (entrypoint "Homework", docs/adr/0016): calls a UTC day. 100 more neurons came over from chat.
+APP_HOMEWORK_DAILY_LIMIT = "500"
 # Shared by every key: keeps the beta inside the Workers AI free daily allowance.
 DAILY_LIMIT = "100"
 # Free chat requests of one person a UTC day, over all their keys (docs/adr/0006). The keys of Flisk's own apps answer many people, so the
