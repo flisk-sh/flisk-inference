@@ -1,6 +1,7 @@
 // The Worker's entry: the public site (worker.ts) and the entrypoints only another Worker of this account can bind.
 import { WorkerEntrypoint } from "cloudflare:workers";
 import worker from "./worker";
+import { appHomework, type AppHomeworkEnv } from "./app-homework";
 import { appDraw, appJudge, type AppAiEnv } from "./app-ai";
 import { appSee, type AppSeeEnv } from "./app-see";
 import { appSpeech, type AppSpeechEnv } from "./app-speech";
@@ -32,5 +33,12 @@ export class Draw extends WorkerEntrypoint<AppAiEnv> {
 export class Judge extends WorkerEntrypoint<AppAiEnv> {
   fetch(req: Request): Promise<Response> {
     return appJudge(req, this.env);
+  }
+}
+
+/** Reading photos of homework for Flisk's own apps (`entrypoint = "Homework"`). */
+export class Homework extends WorkerEntrypoint<AppHomeworkEnv> {
+  fetch(req: Request): Promise<Response> {
+    return appHomework(req, this.env);
   }
 }
