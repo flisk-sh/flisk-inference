@@ -156,6 +156,16 @@ describe("OpenCode", () => {
 });
 
 describe("calls on an own account", () => {
+  it("takes a Fireworks key from an app, never shows it, and runs calls on it", async () => {
+    const t = await make(ok);
+    const put = (body: unknown) => t.app("/v1/ai-accounts/fireworks", { method: "PUT", body: JSON.stringify(body) });
+    expect((await put({ key: "short" })).status).toBe(400);
+    expect((await put({ key: "fw_person_key_123" })).status).toBe(200);
+    expect((await t.list()).find((a) => a.provider === "fireworks")).toMatchObject({ connected: true });
+    expect(JSON.stringify(t.sql.query("SELECT * FROM ai_accounts").all())).not.toContain("fw_person");
+    await t.chat("fireworks");
+    expect([t.calls[0].url, t.calls[0].headers.get("authorization")]).toEqual(["https://api.fireworks.ai/inference/v1/chat/completions", "Bearer fw_person_key_123"]);
+  });
   /** A person whose pasted key is saved. */
   async function pasted(answer: Answer) {
     const t = await make(answer);

@@ -53,4 +53,5 @@ The owner asked for this on 2026-12-30: one-press sign-in with OpenCode and Open
 - Bad: the text of these calls passes through our Worker. It is not kept or logged.
 - Open: OpenRouter also limits by address, and our calls share Cloudflare's. Not measured. Traces shows the 429s.
 - Open: OpenRouter allows 50 free requests a day, or 1,000 after buying 10 credits. A coding task can use 50 quickly, so the list says it before a person connects.
-- Next: Fireworks (Nexus in Flisk Code), and Chat's own OpenRouter sign-in.
+- Fireworks (Nexus in Flisk Code) has no sign-in, so the app hands over the key the person already has: `PUT /v1/ai-accounts/fireworks`.
+- Next: Chat's own OpenRouter sign-in.
