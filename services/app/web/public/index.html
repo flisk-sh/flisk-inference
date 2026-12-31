@@ -515,7 +515,10 @@ async function accountsCard(){const r=await api("/api/ai-accounts").catch(()=>nu
   h("td",{},h("b",{},a.name),a.note?h("div",{style:"color:var(--mut);font-size:13px"},a.note):""),h("td",{},a.state==="connected"?"Connected":a.state==="waiting"?"Waiting for you at the provider":"Not connected"),
   h("td",{style:"text-align:right"},a.connected?h("button",{class:"btn sm danger","aria-label":T("Disconnect")+" "+a.name,onclick:async()=>{const gone=await api("/api/ai-accounts/"+a.provider,{method:"DELETE"}).catch(()=>null);draw((await api("/api/ai-accounts")).data);if(gone&&!gone.ended&&gone.manage)box.append(h("p",{role:"status"},"We forgot it. To end the key itself, delete it at ",h("a",{href:gone.manage},a.name),"."))}},"Disconnect"):h("a",{class:"btn sm",href:a.connect,"aria-label":T("Connect")+" "+a.name},"Connect")))))),
   h("p",{style:"color:var(--mut);margin:12px 0 0;font-size:13px"},"Flisk apps such as Flisk Code can use these accounts. They never see the login."));
- draw(r.data);return box}
+ draw(r.data);
+ // A sign-in the person finishes at the provider is collected when the list is read, so read it while one waits.
+ const look=list=>list.some(a=>a.state==="waiting")&&setTimeout(async()=>{if(!box.isConnected)return;const again=await api("/api/ai-accounts").catch(()=>null);if(again)draw(again.data);look(again?again.data:list)},5000);
+ look(r.data);return box}
 async function modelView(){return h("div",{},await accountsCard(),h("p",{class:"sub"},"Run your calls on your own OpenAI, Claude or OpenRouter account instead of the free shared model. Paste the key once: it is stored encrypted and never shown again."),h("div",{class:"card"},h("iframe",{src:"/picker",title:"Choose your model",style:"width:100%;height:340px;border:0"})),h("p",{style:"color:var(--mut);margin-top:14px;font-size:13px"},"Other Flisk sites (chat, fleet, host) show this same picker and use your choice."))}
 const VIEWS={model:["Your model",modelView],overview:["Overview",overview],usecases:["Use cases",async()=>useCasesView()],integrations:["Integrations",async()=>integrationsView()],keys:["API keys",keysView],usage:["Usage",usageView],docs:["Docs",async()=>docsView()]};
 // The Flisk side menu (flisk.si/assets/side.js): the pages of this console, and what is true of them now. It is for a signed-in person only.

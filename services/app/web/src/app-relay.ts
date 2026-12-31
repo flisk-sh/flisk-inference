@@ -6,6 +6,7 @@ export const RELAY_TARGETS = [
   "https://api.anthropic.com/v1/chat/completions",
   "https://api.openai.com/v1/chat/completions",
   "https://openrouter.ai/api/v1/chat/completions",
+  "https://api.martllm.com/v1/chat/completions",
 ];
 const PASS_HEADERS = ["content-type", "authorization", "user-agent", "http-referer", "x-title"];
 const MAX_CHARS = 16_000_000; // a chat with photos

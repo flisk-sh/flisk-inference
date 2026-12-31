@@ -27,7 +27,7 @@ export const ACCOUNT_PROVIDERS: Record<string, AccountProvider> = {
     // https://openrouter.ai/docs/faq, read on 2026-12-30.
     note: "Free models: 50 requests a day, or 1,000 once you have bought 10 credits." },
   "opencode-go": { label: "OpenCode Go", api: "https://opencode.ai/inference/go/openai/v1", manage: "https://opencode.ai/console", signIn: true },
-  martllm: { ...atKey("martllm"), manage: "https://martllm.com", note: "Independent sellers serve your requests and may be able to read them." },
+  martllm: { ...atKey("martllm"), signIn: true, manage: "https://martllm.com/dashboard/keys", note: "Calls are paid from your MartLLM balance. Independent sellers serve them and may be able to read them." },
   ...Object.fromEntries(["openai", "anthropic", "opencode", "bedrock"].map((id) => [id, atKey(id)])),
   fireworks: { label: "Fireworks", api: "https://api.fireworks.ai/inference/v1", manage: "https://app.fireworks.ai/settings/users/api-keys", signIn: false },
 };
@@ -42,6 +42,9 @@ interface Pending { device: string; until: number; every: number; next: number }
 
 const OPENCODE = "https://opencode.ai/console";
 const CLIENT_ID = "flisk-code";
+// MartLLM's browser approval: https://martllm.com/SKILL.md section 1, read on 2026-12-31.
+const MARTLLM = "https://api.martllm.com/api/v1/cli/link";
+const MARTLLM_PAGE = "https://martllm.com";
 const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 const EARLY_MS = 5 * 60_000; // an access token is renewed this long before it ends
 const RENEW_MS = 25_000; // how long one request may take to renew; after that another one tries
@@ -106,20 +109,40 @@ export function createAccounts(o: { publicUrl: string; store: AccountStore; key:
     if (provider === "opencode-go") await revoke(old?.refresh);
   }
 
-  /** Asks OpenCode if the person has said yes. Only one request asks at a time, and not more often than OpenCode wants. */
+  // ---- MartLLM: a device flow of its own, and a key that does not end
+  const martllm = async (path: "start" | "poll", fields: Record<string, unknown>) => {
+    const res = await send(`${MARTLLM}/${path}`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json", "user-agent": USER_AGENT }, body: JSON.stringify(fields) });
+    return { ok: res.ok, status: res.status, body: ((await res.json().catch(() => null)) ?? {}) as Record<string, unknown> };
+  };
+
+  /** One question to the provider: has the person said yes? A login, "waiting" or "slower", or null: it will not happen. */
+  async function approval(provider: string, device: string): Promise<Login | "waiting" | "slower" | null> {
+    if (provider === "martllm") {
+      const res = await martllm("poll", { device_code: device }).catch(() => null);
+      if (!res || res.status >= 500 || res.body.status === "pending") return "waiting";
+      if (res.status === 429) return "slower";
+      // The key is shown once, so it is kept by the caller before anything else can fail.
+      return res.body.status === "approved" && typeof res.body.api_key === "string" && res.body.api_key ? { token: res.body.api_key } : null;
+    }
+    const res = await opencode("/auth/device/token", { grant_type: DEVICE_GRANT, device_code: device }).catch(() => null);
+    if (!res || res.status >= 500 || res.status === 429 || res.body.error === "authorization_pending") return "waiting";
+    if (res.body.error === "slow_down") return "slower";
+    return res.ok ? loginOf(res.body) : null;
+  }
+
+  /** Asks the provider if the person has said yes. Only one request asks at a time, and not more often than the provider wants. */
   async function look(row: AccountRow): Promise<"waiting" | "connected" | "no"> {
     const p = read<Pending>(row), now = Date.now();
     if (!p || now > p.until) { await o.store.deleteAccount(row.userId, row.provider, true, row.rev); return "no"; }
     if (now < p.next) return "waiting";
     const mine: AccountRow = { ...row, rev: newRev(), sealed: seal(row, { ...p, next: now + p.every }) };
     if (!(await o.store.putAccount(mine, row.rev))) return "waiting";
-    const res = await opencode("/auth/device/token", { grant_type: DEVICE_GRANT, device_code: p.device }).catch(() => null);
-    if (!res || res.status >= 500 || res.status === 429 || res.body.error === "authorization_pending") return "waiting";
-    if (res.body.error === "slow_down") {
+    const login = await approval(row.provider, p.device);
+    if (login === "waiting") return "waiting";
+    if (login === "slower") {
       await put(row.userId, row.provider, true, { ...p, every: p.every + 5000, next: now + p.every + 5000 }, mine.rev);
       return "waiting";
     }
-    const login = res.ok ? loginOf(res.body) : null;
     if (login) await keep(row.userId, row.provider, login);
     await o.store.deleteAccount(row.userId, row.provider, true, mine.rev);
     return login ? "connected" : "no";
@@ -172,6 +195,12 @@ export function createAccounts(o: { publicUrl: string; store: AccountStore; key:
   }
   const goTo = (location: string, setCookie?: string) => new Response(null, { status: 302, headers: { location, "cache-control": "no-store", ...(setCookie ? { "set-cookie": setCookie } : {}) } });
 
+  /** Keeps a started device sign-in, to be asked about when the person's list is read. */
+  async function keepWaiting(userId: string, provider: string, device: string, d: Record<string, unknown>) {
+    const every = Math.max(1, Number(d.interval) || 5) * 1000, now = Date.now();
+    await put(userId, provider, true, { device, until: now + Math.min(Number(d.expires_in) || 600, 3600) * 1000, every, next: now + every });
+  }
+
   type Page = (title: string, text: string, status: number) => Response;
   /** /connect/<provider>, for a signed-in person: sends them to the provider. null: not one of ours. */
   async function connect(provider: string, userId: string, page: Page): Promise<Response | null> {
@@ -184,13 +213,21 @@ export function createAccounts(o: { publicUrl: string; store: AccountStore; key:
       const q = new URLSearchParams({ callback_url: `${o.publicUrl}/connect/openrouter/${state}`, code_challenge: sha256url(verifier), code_challenge_method: "S256", key_label: "Flisk" });
       return goTo(`https://openrouter.ai/auth?${q}`, cookie(`${packed}.${sign(packed)}`, TRY_MS / 1000));
     }
+    if (provider === "martllm") {
+      const res = await martllm("start", { client_name: "Flisk Inference", client_platform: "web" }).catch(() => null);
+      const d = res?.ok ? res.body : {};
+      const to = URL.parse(String(d.verification_url ?? ""));
+      // The person is only ever sent to martllm.com.
+      if (typeof d.device_code !== "string" || to?.origin !== MARTLLM_PAGE) return page("MartLLM did not answer", "The sign-in could not start. Nothing was saved. Try again in a minute.", 502);
+      await keepWaiting(userId, provider, d.device_code, d);
+      return goTo(to.href);
+    }
     const res = await opencode("/auth/device/code", { supports_org_scope: true }).catch(() => null);
     const d = res?.ok ? res.body : {};
     const to = URL.parse(String(d.verification_uri_complete ?? d.verification_uri ?? ""), `${OPENCODE}/`);
     // The person is only ever sent to opencode.ai.
     if (typeof d.device_code !== "string" || to?.origin !== new URL(OPENCODE).origin) return page("OpenCode did not answer", "The sign-in could not start. Nothing was saved. Try again in a minute.", 502);
-    const every = Math.max(1, Number(d.interval) || 5) * 1000, now = Date.now();
-    await put(userId, provider, true, { device: d.device_code, until: now + Math.min(Number(d.expires_in) || 600, 3600) * 1000, every, next: now + every });
+    await keepWaiting(userId, provider, d.device_code, d);
     return goTo(to.href);
   }
 
