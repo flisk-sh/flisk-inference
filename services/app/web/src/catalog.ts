@@ -3,7 +3,7 @@
 // with the visitor's own key for that provider (`key`), which never reaches us. An empty `model` means the visitor types it.
 export interface CatalogModel {
   id: string; name: string; provider: string; providerName: string; description: string;
-  price: "free" | "$" | "$$" | "$$$"; free: boolean; key: "" | "anthropic" | "openai" | "openrouter" | "bedrock" | "opencode"; model: string;
+  price: "free" | "$" | "$$" | "$$$"; free: boolean; key: "" | "anthropic" | "openai" | "openrouter" | "martllm" | "bedrock" | "opencode"; model: string;
   tags: string[];
   // A recently released model: pickers show a "new" label next to it.
   new?: boolean;
@@ -25,6 +25,7 @@ export const CATALOG: CatalogModel[] = [
   { id: "opencode-deepseek-v4-1-flash", name: "DeepSeek V4.1 Flash (OpenCode Zen)", provider: "opencode", providerName: "OpenCode", description: "Fast, low-cost coding model through OpenCode Zen. Needs your OpenCode Zen API key", price: "$", free: false, key: "opencode", model: "deepseek-v4.1-flash", tags: ["code", "fast"] },
   { id: "openai", name: "OpenAI", provider: "openai", providerName: "OpenAI", description: "Any OpenAI model: type its name from your OpenAI model list", price: "$$", free: false, key: "openai", model: "", tags: [] },
   { id: "openrouter", name: "OpenRouter", provider: "openrouter", providerName: "OpenRouter", description: "Hundreds of models (Gemini, Llama, DeepSeek, Kimi, Qwen) with one OpenRouter key", price: "$", free: false, key: "openrouter", model: "", tags: [] },
+  { id: "martllm", name: "MartLLM", provider: "martllm", providerName: "MartLLM", description: "Many makers' models on one prepaid balance. Independent sellers may read your requests", price: "$", free: false, key: "martllm", model: "", tags: [] },
 ];
 
 export const catalogResponse = (): Response =>

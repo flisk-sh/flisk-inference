@@ -27,7 +27,7 @@ export const KINDS = [
 // the tiles that drift past each kind in the hero: the makers behind it
 export const DRIFT = { chat: ['flisk', 'anthropic', 'openai', 'google', 'nvidia', 'deepseek', 'bedrock', 'openrouter', 'qwen', 'ling'], code: ['claudecode', 'mistral', 'qwen', 'flisk', 'google', 'nvidia'], decide: ['ibm', 'typesafe', 'flisk'], see: ['meta', 'google', 'particle', 'nvidia'], draw: ['flux', 'flisk'], listen: ['openai', 'flisk'], speak: ['microsoft', 'flisk'], words: ['mistral', 'meta', 'zai', 'ibm'], tab: ['qwen', 'flisk'] };
 
-export const ADDRESSES = [['OpenAI', 'openai', 'api.openai.com'], ['Claude', 'anthropic', 'api.anthropic.com'], ['OpenRouter', 'openrouter', 'openrouter.ai'], ['OpenCode Zen', 'opencode', 'opencode.ai'], ['Amazon Bedrock', 'bedrock', 'api.aws']];
+export const ADDRESSES = [['OpenAI', 'openai', 'api.openai.com'], ['Claude', 'anthropic', 'api.anthropic.com'], ['OpenRouter', 'openrouter', 'openrouter.ai'], ['MartLLM', 'martllm', 'martllm.com'], ['OpenCode Zen', 'opencode', 'opencode.ai'], ['Amazon Bedrock', 'bedrock', 'api.aws']];
 export const RECEIPT = [['chat', 'Flisk Wolf', 'flisk', 'free'], ['choices', 'Flisk Choices', 'flisk', 'free'], ['transcribe', 'Whisper', 'openai', 'free'], ['images', 'FLUX.1', 'flux', 'free'], ['chat', 'Claude Sonnet', 'anthropic', 'to Anthropic']];
 
 // app, icon, model, what a person does with it, dark card
