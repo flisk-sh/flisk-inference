@@ -142,6 +142,14 @@ export const openapi = (origin: string) => ({
       },
     },
     "/v1/ai-accounts/{provider}": {
+      put: {
+        operationId: "saveAiAccountKey",
+        summary: "Save a key the person already has at a provider",
+        description: "For an app that holds the key already. It is kept encrypted and never sent back.",
+        parameters: [PROVIDER],
+        requestBody: takes(object({ key: { type: "string" } })),
+        responses: { 200: gives("Saved.", object({ ok: { type: "boolean" } })), 400: problem("That does not look like an API key."), 401: NO_KEY, 403: problem("This key answers other people."), 404: problem("There is no such provider.") },
+      },
       delete: {
         operationId: "disconnectAiAccount",
         summary: "Disconnect an AI account",

@@ -27,6 +27,7 @@ export const ACCOUNT_PROVIDERS: Record<string, AccountProvider> = {
     note: "Free models: 50 requests a day, or 1,000 once you have bought 10 credits." },
   "opencode-go": { label: "OpenCode Go", api: "https://opencode.ai/inference/go/openai/v1", manage: "https://opencode.ai/console", signIn: true },
   ...Object.fromEntries(["openai", "anthropic", "opencode", "bedrock"].map((id) => [id, atKey(id)])),
+  fireworks: { label: "Fireworks", api: "https://api.fireworks.ai/inference/v1", manage: "https://app.fireworks.ai/settings/users/api-keys", signIn: false },
 };
 const known = (id: string): AccountProvider | undefined => (Object.hasOwn(ACCOUNT_PROVIDERS, id) ? ACCOUNT_PROVIDERS[id] : undefined);
 

@@ -7,7 +7,7 @@ import { GUEST_PATH } from "./guest";
 import { GUEST_SPEECH_PATH } from "./guest-speech";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { fliskSession } from "./flisk-session.js";
-import { type AccountRow, type AccountStore, createAccounts } from "./ai-accounts";
+import { type AccountRow, type AccountStore, createAccounts, ACCOUNT_PROVIDERS } from "./ai-accounts";
 import { llmsTxt } from "./llms";
 import { openaiUpstream } from "./openai";
 import { meterStream, SSE_HEADERS, watchForAnswer, wholeAsChunks } from "./sse";
@@ -585,6 +585,15 @@ export function createPortal(opts: PortalOptions) {
         told(after, { userId: key.userId, input: usage.prompt_tokens, output: usage.completion_tokens, model, provider, own: true });
       });
       if (!cut?.[1] && req.method === "GET") return json(200, { object: "list", data: await accountsOf(key.userId) });
+      // A key that the person already has, handed over by their app (Flisk Code, for Fireworks). It is sealed like any login.
+      if (cut?.[1] && req.method === "PUT") {
+        if (!Object.hasOwn(ACCOUNT_PROVIDERS, cut[1])) return json(404, { error: { message: "there is no such provider" } });
+        const sent = (await readJson(req)).key;
+        const pasted = typeof sent === "string" ? sent.trim() : "";
+        if (pasted.length < 12 || pasted.length > 300 || /\s/.test(pasted)) return json(400, { error: { message: "that does not look like an API key" } });
+        await accounts.paste(key.userId, cut[1], pasted);
+        return json(200, { ok: true });
+      }
       if (cut?.[1] && req.method === "DELETE") {
         const gone = await accounts.remove(key.userId, cut[1]);
         return gone ? json(200, gone) : json(404, { error: { message: "there is no such provider" } });
